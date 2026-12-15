@@ -34,6 +34,13 @@ export const config = {
   get appSecret() {
     return devSecret();
   },
+  /**
+   * Двухфакторная защита. По умолчанию обязательна (ТЗ). MFA_REQUIRED=0 — выключатель для демо на синтетических данных
+   * (решение владельца 15.12.2026): код не спрашивается ни у кого. Перед реальными данными — убрать переменную.
+   */
+  get mfaRequired() {
+    return process.env.MFA_REQUIRED !== '0';
+  },
   sessionDays: 7,
   sessionIdleHours: 12,
 };

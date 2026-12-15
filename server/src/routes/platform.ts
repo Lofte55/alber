@@ -7,6 +7,7 @@ import {
   audit, createTenant, createInvitation, roleIdByKey, notify, queuePasswordReset, sendInviteMail, INVITE_TTL_DAYS, SUPPORT_MAX_HOURS,
 } from '../services.ts';
 import { newToken, sha256 } from '../lib.ts';
+import { config } from '../config.ts';
 
 /**
  * Админка платформы (ТЗ §3): предприятия, пользователи, доступы, безопасность учёток, журнал платформы.
@@ -19,7 +20,7 @@ export const platformRoutes = new Hono<Env>();
 platformRoutes.use('*', async (c, next) => {
   const u = requireFullUser(c);
   if (!u.is_platform_admin) throw new AppError(403, 'FORBIDDEN', 'Раздел доступен только администраторам платформы');
-  if (!u.mfa_enabled) throw new AppError(403, 'MFA_SETUP_REQUIRED', 'Для администратора платформы нужна двухфакторная защита');
+  if (config.mfaRequired && !u.mfa_enabled) throw new AppError(403, 'MFA_SETUP_REQUIRED', 'Для администратора платформы нужна двухфакторная защита');
   await next();
 });
 

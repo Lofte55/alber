@@ -181,3 +181,27 @@ test('журнал платформы: фильтры по предприяти�
   assert.ok(plat.json.items.length > 0 && plat.json.items.every((e: any) => e.actor_email === 'admin@platform.test'));
   assert.equal((await admin.get('/api/platform/audit?tenantId=bad')).status, 400);
 });
+
+test('MFA_REQUIRED=0 (демо): вход без кода у админа и владельца; без переменной — снова требуется', async () => {
+  process.env.MFA_REQUIRED = '0';
+  try {
+    resetRateLimits();
+    const a = client();
+    ok(await a.post('/api/auth/login', { email: 'admin@platform.test', password: DEMO_PASSWORD }), 'login');
+    const me = await a.get('/api/auth/me');
+    assert.equal(me.json.mfaPending, false);
+    assert.equal(me.json.mfaSetupRequired, false);
+    ok(await a.get('/api/platform/overview'), 'админка без кода');
+    resetRateLimits();
+    const o = client();
+    ok(await o.post('/api/auth/login', { email: 'owner.rail@demo.test', password: DEMO_PASSWORD }), 'owner login');
+    const T = await tenantId('Тупик Северный (демо)');
+    ok(await o.get(`/api/t/${T}/members`), 'команда без MFA');
+  } finally {
+    delete process.env.MFA_REQUIRED;
+  }
+  resetRateLimits();
+  const b = client();
+  await b.post('/api/auth/login', { email: 'admin@platform.test', password: DEMO_PASSWORD });
+  assert.equal((await b.get('/api/auth/me')).json.mfaPending, true, 'по умолчанию код снова нужен');
+});

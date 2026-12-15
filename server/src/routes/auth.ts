@@ -41,7 +41,7 @@ authRoutes.post('/login', async (c) => {
   if (u.locked_at) throw new AppError(403, 'ACCOUNT_LOCKED', 'Аккаунт заблокирован. Обратитесь к администратору предприятия.');
   await startSession(c, db, u.id);
   await audit(db, { actor: u.id, action: 'auth.login', ip: c.get('ip'), reqId: c.get('reqId') });
-  return c.json({ ok: true, mfaPending: !!u.mfa_enabled_at, returnTo: safeReturnTo(body.returnTo) });
+  return c.json({ ok: true, mfaPending: config.mfaRequired && !!u.mfa_enabled_at, returnTo: safeReturnTo(body.returnTo) });
 });
 
 authRoutes.post('/logout', async (c) => {
@@ -57,7 +57,7 @@ authRoutes.get('/me', async (c) => {
   if (!user) return c.json({ user: null });
   const db = c.get('db');
   const session = c.get('session')!;
-  const mfaPending = user.mfa_enabled && !session.mfa_passed;
+  const mfaPending = config.mfaRequired && user.mfa_enabled && !session.mfa_passed;
   let workspaces: any[] = [];
   if (!mfaPending) {
     const rows = await db.query<any>(
@@ -74,14 +74,14 @@ authRoutes.get('/me', async (c) => {
         id: r.id, name: r.name, status: r.status, city: r.city, lastUsedAt: r.last_used_at,
         roles: ctx.roles.map((x) => x.name), sites: sites.map((s) => s.name),
         modules: MODULES.filter((m) => sites.some((s) => s.modules.includes(m))),
-        mfaRequired: needsMfa(ctx.perms),
+        mfaRequired: config.mfaRequired && needsMfa(ctx.perms),
       });
     }
   }
   return c.json({
     user: { id: user.id, email: user.email, name: user.name, isPlatformAdmin: user.is_platform_admin, mfaEnabled: user.mfa_enabled },
     mfaPending,
-    mfaSetupRequired: !user.mfa_enabled && (user.is_platform_admin || workspaces.some((w) => w.mfaRequired)),
+    mfaSetupRequired: config.mfaRequired && !user.mfa_enabled && (user.is_platform_admin || workspaces.some((w) => w.mfaRequired)),
     workspaces,
   });
 });

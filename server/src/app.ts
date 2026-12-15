@@ -49,7 +49,7 @@ export function requireUser(c: C): SessionUser {
 /** Пользователь, прошедший вход полностью (с MFA, если она включена). */
 export function requireFullUser(c: C): SessionUser {
   const u = requireUser(c);
-  if (u.mfa_enabled && !c.get('session')!.mfa_passed) throw new AppError(401, 'MFA_REQUIRED', 'Подтвердите вход кодом из приложения-аутентификатора');
+  if (config.mfaRequired && u.mfa_enabled && !c.get('session')!.mfa_passed) throw new AppError(401, 'MFA_REQUIRED', 'Подтвердите вход кодом из приложения-аутентификатора');
   return u;
 }
 
@@ -114,7 +114,7 @@ export function createApp(db: Db) {
     // Одинаковый ответ для «нет такого» и «нет доступа» — не раскрываем существование чужих предприятий.
     if (!ctx) throw new AppError(403, 'NO_ACCESS', 'Нет доступа к этому рабочему пространству');
     if (ctx.tenant.status !== 'ACTIVE') throw new AppError(403, 'TENANT_SUSPENDED', 'Рабочее пространство приостановлено. Обратитесь к администратору платформы.');
-    if (needsMfa(ctx.perms) && !user.mfa_enabled) throw new AppError(403, 'MFA_SETUP_REQUIRED', 'Для ваших полномочий нужна двухфакторная защита. Настройте её, чтобы продолжить.');
+    if (config.mfaRequired && needsMfa(ctx.perms) && !user.mfa_enabled) throw new AppError(403, 'MFA_SETUP_REQUIRED', 'Для ваших полномочий нужна двухфакторная защита. Настройте её, чтобы продолжить.');
     c.set('ctx', ctx);
     await next();
   });
@@ -130,7 +130,7 @@ export function createApp(db: Db) {
     app.get('/api/dev/mail', async (c) => {
       if (config.isProd) {
         const u = requireFullUser(c);
-        if (!u.is_platform_admin || !u.mfa_enabled) throw new AppError(403, 'FORBIDDEN', 'Демо-почта доступна только администратору платформы');
+        if (!u.is_platform_admin || (config.mfaRequired && !u.mfa_enabled)) throw new AppError(403, 'FORBIDDEN', 'Демо-почта доступна только администратору платформы');
       }
       return c.json({ items: await db.query('SELECT id, to_email, subject, body, link, created_at FROM mail_outbox ORDER BY created_at DESC LIMIT 50') });
     });
