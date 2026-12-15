@@ -54,6 +54,10 @@
       "destination": "/app.html"
     },
     {
+      "source": "/platform-admin/:path*",
+      "destination": "/app.html"
+    },
+    {
       "source": "/dev/mail",
       "destination": "/app.html"
     },

@@ -349,6 +349,11 @@ export const AUDIT_LABEL: Record<string, string> = {
   'client.created': 'Добавлен клиент', 'client.updated': 'Изменён клиент', 'broker.created': 'Добавлен брокер', 'broker.updated': 'Изменён брокер',
   'document.uploaded': 'Загружен документ', 'document.link_issued': 'Выдана ссылка на документ',
   'platform.tenant_created': 'Предприятие подключено платформой', 'platform.tenant_suspended': 'Предприятие приостановлено', 'platform.tenant_activated': 'Предприятие активировано',
+  'platform.tenant_updated': 'Платформа изменила данные предприятия', 'platform.request_rejected': 'Отклонена заявка на подключение',
+  'platform.password_reset_sent': 'Платформа отправила ссылку на смену пароля', 'platform.mfa_reset': 'Платформа сбросила MFA',
+  'platform.user_locked': 'Платформа заблокировала учётку', 'platform.user_unlocked': 'Платформа разблокировала учётку', 'platform.sessions_revoked': 'Платформа завершила сессии',
+  'support.access_started': 'Поддержка платформы открыла просмотр', 'support.access_ended': 'Поддержка платформы закрыла просмотр',
+  'auth.login': 'Вход', 'auth.login_failed': 'Неудачный вход',
 };
 
 export function AuditPage() {

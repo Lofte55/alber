@@ -22,7 +22,7 @@ svh-platform/
 │  │  ├─ seed.ts             демо-предприятия и учётки
 │  │  └─ routes/
 │  │     ├─ auth.ts          вход, MFA, пароль, приглашения, заявка на подключение
-│  │     ├─ platform.ts      админ платформы: заявки, предприятия
+│  │     ├─ platform.ts      админка платформы: обзор, заявки, предприятия, доступы, пользователи, безопасность, поддержка, журнал
 │  │     ├─ tenant.ts        контекст, сводка, организация, объекты, ресурсы, команда, клиенты, брокеры, журнал, поиск
 │  │     ├─ documents.ts     загрузка и список документов, подписанные ссылки
 │  │     ├─ files.ts         выдача файла по ссылке
@@ -58,7 +58,7 @@ svh-platform/
 |---|---|---|
 | `/` | лендинг | `landing/` → `dist/index.html` |
 | `/login`, `/connect`, `/forgot-password`, `/reset-password/:t`, `/invite/:t`, `/mfa`, `/select-workspace`, `/no-access` | вход и онбординг пользователя | `pages/public.tsx` |
-| `/platform-admin` | админ платформы | `pages/platform.tsx` |
+| `/platform-admin`, `/platform-admin/requests`, `tenants[/:id]`, `users[/:id]`, `audit` | админка платформы | `pages/platform.tsx` |
 | `/dev/mail` | демо-почта | `pages/public.tsx` (DevMailPage) |
 | `/app/:t/dashboard`, `notifications`, `profile`, `module/:m` | сводка, уведомления, профиль, заглушки модулей | `pages/dashboard.tsx` |
 | `/app/:t/onboarding` | мастер настройки | `pages/onboarding.tsx` |
@@ -103,4 +103,6 @@ svh-platform/
 | Переменная окружения | `server/src/config.ts` | добавить в `DEPLOY.md` и на Vercel |
 | Хранение файлов | `server/src/storage.ts` | |
 | Лендинг | `landing/*.html`, `landing/build.py` → `npm run build:landing` | `python3 landing/verify.py` |
+| Действие в админке платформы | `routes/platform.ts` (команды пользователя — `/users/:id/:cmd`) + `pages/platform.tsx` | причина обязательна; запись через `auditUser` / `auditTenant` |
+| Что видно в режиме поддержки | `SUPPORT_PERMISSIONS` в `services.ts` | только права просмотра |
 | Демо-данные | `server/src/seed.ts` | на проде грузятся только в пустую базу при `SEED_DEMO=1` |

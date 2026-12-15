@@ -39,6 +39,7 @@ API общий для веб-кабинета и будущего мобильн
 - Объекты: сотрудник видит только разрешённые объекты (`requireSite`, фильтр `site_id = ANY(...)`).
 - Файлы: тип определяется по сигнатуре содержимого, а не по расширению; выдача только по подписанной ссылке на 5 минут, привязанной к пользователю.
 - Rate limit на вход, MFA, сброс пароля, заявки на подключение. Хранится в памяти инстанса — на нескольких инстансах лимит мягче (см. ROADMAP).
+- Админ платформы: отдельный контур `/api/platform` (флаг `is_platform_admin` + MFA). Данные предприятий — только через `support_access` (только чтение, срок ≤ 8 ч, причина, уведомление владельцу, журнал).
 - Заголовки: `no-store` для кабинета и API, неизменяемый кэш для `/assets`.
 - CSV-выгрузки экранируют значения, начинающиеся с `= + - @` (защита от формул).
 
@@ -48,6 +49,7 @@ API общий для веб-кабинета и будущего мобильн
 
 - Платформа и доступ: `users` (флаг админа платформы), `sessions`, `password_resets`, `tenants`, `roles`, `role_permissions`, `memberships`, `membership_roles`, `membership_sites`, `invitations`, `connect_requests`.
 - Справочники: `legal_entities`, `sites`, `resources`, `clients`, `brokers`, `client_brokers`, `documents`.
+- Админка платформы: `support_access` (временный доступ поддержки), `users.locked_reason` / `locked_by`.
 - Сквозное: `audit_events`, `notifications`, `mail_outbox`, `schema_migrations` (служебная, создаётся в `db.ts`).
 - Тупик и брони: `rail_agreements`, `rail_requests`, `wagons`, `wagon_visits`, `rail_events`, `track_snapshots` + `track_observations` (перепись), `rail_discrepancies`, `rail_weighings`, `bookings`.
 - СВХ: `svh_arrivals`, `svh_consignments`, `svh_declarations` + `svh_declaration_links`, `svh_checks` (чек-лист документов), `svh_customs_confirmations`, `svh_operations`, `svh_movements`, `svh_issues`, `svh_incidents`.

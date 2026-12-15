@@ -6,7 +6,7 @@ import {
   AppError, bad, hashPassword, verifyPassword, passwordProblem, newToken, sha256, rateLimit,
   newTotpSecret, totpFor, verifyTotp, encrypt, decrypt, safeReturnTo,
 } from '../lib.ts';
-import { audit, queueMail, notify, loadMemberCtx } from '../services.ts';
+import { audit, queueMail, notify, loadMemberCtx, queuePasswordReset } from '../services.ts';
 import { needsMfa, MODULES } from '../rbac.ts';
 import { config } from '../config.ts';
 import type { Q } from '../db.ts';
@@ -139,13 +139,7 @@ authRoutes.post('/forgot', async (c) => {
   rateLimit(`forgot:ip:${c.get('ip')}`, 10, 60 * 60_000);
   rateLimit(`forgot:email:${body.email}`, 3, 60 * 60_000);
   const u = await db.one<any>('SELECT id FROM users WHERE lower(email)=$1 AND locked_at IS NULL', [body.email]);
-  if (u) {
-    const token = newToken();
-    await db.tx(async (q) => {
-      await q.query(`INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1,$2, now() + interval '1 hour')`, [u.id, sha256(token)]);
-      await queueMail(q, body.email, 'Восстановление пароля', 'Ссылка для смены пароля действует 1 час и работает один раз. Если вы не запрашивали смену пароля — ничего не делайте.', `${config.appUrl}/reset-password/${token}`);
-    });
-  }
+  if (u) await db.tx((q) => queuePasswordReset(q, { id: u.id, email: body.email }));
   return c.json({ ok: true });
 });
 

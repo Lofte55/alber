@@ -9,7 +9,7 @@ import { api, ApiError } from './api';
 import { useMe, logout } from './auth';
 import { Brand } from './pages/public';
 import { Button, ErrorState, PageSkeleton, cx, initials } from './ui';
-import { t } from './i18n';
+import { t, fmtDateTime } from './i18n';
 
 export interface TenantCtx {
   tenant: { id: string; name: string; city: string | null; contact_phone: string | null; contact_email: string | null; timezone: string; onboarding_step: number; onboarding_completed_at: string | null; version: number };
@@ -20,6 +20,7 @@ export interface TenantCtx {
   modules: string[];
   isOwner: boolean;
   unreadNotifications: number;
+  support?: { id: string; expiresAt: string; reason: string } | null;
 }
 interface WS { tenantId: string; ctx: TenantCtx; can: (...p: string[]) => boolean; base: string; siteId: string; setSiteId: (s: string) => void; refetch: () => void }
 const WsCtx = createContext<WS>(null as any);
@@ -140,6 +141,13 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="main">
         <Topbar onMenu={() => setDrawer(true)} />
+        {ctx.support && (
+          <div className="support-bar" role="status">
+            <strong>Режим поддержки платформы — только просмотр</strong>
+            <span>до {fmtDateTime(ctx.support.expiresAt)} · {ctx.support.reason}</span>
+            <Link to={`/platform-admin/tenants/${ctx.tenant.id}`} className="btn btn-sm btn-secondary">Вернуться в админку</Link>
+          </div>
+        )}
         {children}
       </div>
     </div>

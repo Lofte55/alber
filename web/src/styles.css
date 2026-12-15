@@ -358,3 +358,9 @@ a.metric:hover, button.metric:hover { transform: translateY(-3px); background: #
 .auth-side .brand-word { height: 30px; }
 .center-page .brand-word { height: 28px; }
 @media (max-width: 1024px) { .shell.collapsed .brand .brand-compact { display: none; } }
+
+/* Режим поддержки платформы: заметная полоса над содержимым кабинета */
+.support-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 24px 0; padding: 12px 16px; border-radius: var(--ui-radius-card, 19px);
+  background: var(--ui-accent-soft); border: 1px solid var(--ui-accent); color: var(--ui-accent-ink); font-size: 14px; }
+.support-bar span { flex: 1; min-width: 200px; }
+@media (max-width: 640px) { .support-bar { margin: 12px 12px 0; } }

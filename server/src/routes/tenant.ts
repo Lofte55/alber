@@ -46,7 +46,7 @@ tenantRoutes.get('/context', async (c) => {
   const unread = await db.one<any>('SELECT count(*)::int AS n FROM notifications WHERE tenant_id=$1 AND user_id=$2 AND read_at IS NULL', [ctx.tenant.id, ctx.userId]);
   return c.json({
     tenant: t, roles: ctx.roles, permissions: [...ctx.perms], allSites: ctx.allSites, sites, modules,
-    isOwner: ctx.isOwner, unreadNotifications: unread.n,
+    isOwner: ctx.isOwner, unreadNotifications: unread.n, support: ctx.support ?? null,
   });
 });
 

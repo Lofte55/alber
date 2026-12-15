@@ -780,3 +780,24 @@ _Инциденты: повреждения, расхождения, наруш�
 
 - `svh_consignments`: svh_stock_nonneg CHECK (stored_weight_kg >= 0 AND stored_packages >= 0)
 
+## 004_platform_admin.sql
+
+Админка платформы: блокировка учёток с причиной, временный доступ поддержки, индексы журнала платформы.
+
+### support_access
+
+_Исключительный доступ поддержки (ТЗ §3): только просмотр, ограничен по времени, с причиной, в журнале предприятия._
+
+- `id` uuid PRIMARY KEY DEFAULT gen_random_uuid()
+- `tenant_id` uuid NOT NULL REFERENCES tenants(id)
+- `admin_user_id` uuid NOT NULL REFERENCES users(id)
+- `reason` text NOT NULL
+- `expires_at` timestamptz NOT NULL
+- `ended_at` timestamptz
+- `created_at` timestamptz NOT NULL DEFAULT now()
+
+Изменения существующих таблиц:
+
+- `users`: locked_reason text
+- `users`: locked_by uuid REFERENCES users(id)
+

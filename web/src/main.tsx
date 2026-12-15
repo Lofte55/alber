@@ -12,7 +12,7 @@ import { DashboardPage, NotificationsPage, ModuleStubPage, ProfilePage } from '.
 import { OnboardingPage } from './pages/onboarding';
 import { OrganizationPage, SitesPage, TeamPage, RolesPage } from './pages/settings';
 import { ClientsPage, ClientCardPage, BrokersPage, AuditPage } from './pages/directory';
-import { PlatformAdminPage } from './pages/platform';
+import { PlatformLayout, PlatformOverviewPage, PlatformRequestsPage, PlatformTenantsPage, PlatformTenantPage, PlatformUsersPage, PlatformUserPage, PlatformAuditPage } from './pages/platform';
 import { RailOverviewPage, WagonsPage, WagonCardPage, RequestsPage, CensusListPage, CensusPage, WeighingsPage, AgreementsPage } from './pages/rail';
 import { BookingsPage } from './pages/bookings';
 import { SvhOverviewPage, NewArrivalPage, ArrivalCardPage, ConsignmentCardPage } from './pages/svh';
@@ -38,7 +38,18 @@ const router = createBrowserRouter([
   { path: '/mfa', element: <MfaPage /> },
   { path: '/select-workspace', element: guard(<SelectWorkspacePage />) },
   { path: '/no-access', element: guard(<NoAccessPage />) },
-  { path: '/platform-admin', element: guard(<PlatformAdminPage />) },
+  {
+    path: '/platform-admin', element: guard(<PlatformLayout />),
+    children: [
+      { index: true, element: <PlatformOverviewPage /> },
+      { path: 'requests', element: <PlatformRequestsPage /> },
+      { path: 'tenants', element: <PlatformTenantsPage /> },
+      { path: 'tenants/:id', element: <PlatformTenantPage /> },
+      { path: 'users', element: <PlatformUsersPage /> },
+      { path: 'users/:id', element: <PlatformUserPage /> },
+      { path: 'audit', element: <PlatformAuditPage /> },
+    ],
+  },
   // Демо-почта: в production доступ проверяет сервер (только админ платформы с MFA при DEMO_MAILBOX=1)
   { path: '/dev/mail', element: <DevMailPage /> },
   {

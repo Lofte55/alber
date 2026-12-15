@@ -101,6 +101,19 @@ export interface MemberCtx {
   allSites: boolean;
   siteIds: string[]; // если allSites — все активные объекты предприятия
   isOwner: boolean;
+  /** Режим поддержки: админ платформы без членства смотрит предприятие по журналируемому временному доступу. */
+  support?: { id: string; expiresAt: string; reason: string };
+}
+
+/** Права режима поддержки: только просмотр. Изменения, подтверждения и выдача недоступны. */
+export const SUPPORT_PERMISSIONS: Permission[] = ['rail.observe', 'booking.read', 'svh.read', 'client.read', 'document.read', 'audit.read', 'finance.read', 'report.read'];
+export const SUPPORT_MAX_HOURS = 8;
+
+/** Ссылка на смену пароля (1 час, одноразовая) — для «забыл пароль» и для админа платформы. */
+export async function queuePasswordReset(q: Q, user: { id: string; email: string }) {
+  const token = newToken();
+  await q.query(`INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1,$2, now() + interval '1 hour')`, [user.id, sha256(token)]);
+  await queueMail(q, user.email, 'Восстановление пароля', 'Ссылка для смены пароля действует 1 час и работает один раз. Если вы не запрашивали смену пароля — ничего не делайте.', `${config.appUrl}/reset-password/${token}`);
 }
 
 export async function loadMemberCtx(q: Q, userId: string, tenantId: string): Promise<MemberCtx | null> {
@@ -111,7 +124,7 @@ export async function loadMemberCtx(q: Q, userId: string, tenantId: string): Pro
       WHERE m.user_id=$1 AND m.tenant_id=$2 AND m.status='ACTIVE'`,
     [userId, tenantId],
   );
-  if (!m) return null;
+  if (!m) return loadSupportCtx(q, userId, tenantId);
   const roles = await q.query<{ id: string; key: string; name: string }>(
     `SELECT r.id, r.key, r.name FROM membership_roles mr JOIN roles r ON r.id=mr.role_id WHERE mr.membership_id=$1 ORDER BY r.name`,
     [m.id],
@@ -128,6 +141,23 @@ export async function loadMemberCtx(q: Q, userId: string, tenantId: string): Pro
     tenant: { id: m.tid, name: m.name, status: m.status, timezone: m.timezone, onboarding_step: m.onboarding_step, onboarding_completed_at: m.onboarding_completed_at },
     membershipId: m.id, userId, roles, perms, allSites: m.all_sites, siteIds,
     isOwner: roles.some((r) => r.key === 'owner'),
+  };
+}
+
+async function loadSupportCtx(q: Q, userId: string, tenantId: string): Promise<MemberCtx | null> {
+  const s = await q.one<any>(
+    `SELECT sa.id, sa.expires_at, sa.reason, t.id AS tid, t.name, t.status, t.timezone, t.onboarding_step, t.onboarding_completed_at
+       FROM support_access sa JOIN tenants t ON t.id=sa.tenant_id JOIN users u ON u.id=sa.admin_user_id
+      WHERE sa.admin_user_id=$1 AND sa.tenant_id=$2 AND sa.ended_at IS NULL AND sa.expires_at > now() AND u.is_platform_admin
+      ORDER BY sa.created_at DESC LIMIT 1`,
+    [userId, tenantId],
+  );
+  if (!s) return null;
+  const siteIds = (await q.query<{ id: string }>('SELECT id FROM sites WHERE tenant_id=$1', [tenantId])).map((r) => r.id);
+  return {
+    tenant: { id: s.tid, name: s.name, status: s.status, timezone: s.timezone, onboarding_step: s.onboarding_step, onboarding_completed_at: s.onboarding_completed_at },
+    membershipId: s.id, userId, roles: [{ id: s.id, key: 'support', name: 'Поддержка платформы (просмотр)' }], perms: new Set(SUPPORT_PERMISSIONS),
+    allSites: true, siteIds, isOwner: false, support: { id: s.id, expiresAt: new Date(s.expires_at).toISOString(), reason: s.reason },
   };
 }
 

@@ -33,12 +33,26 @@
 
 | Метод | Путь | Права/команды |
 |---|---|---|
+| GET | `/api/platform/overview` | — |
 | GET | `/api/platform/connect-requests` | — |
 | POST | `/api/platform/connect-requests/:id/approve` | — |
 | POST | `/api/platform/connect-requests/:id/reject` | — |
 | GET | `/api/platform/tenants` | — |
+| GET | `/api/platform/tenants/:id` | — |
+| PUT | `/api/platform/tenants/:id` | — |
 | POST | `/api/platform/tenants/:id/status` | — |
 | POST | `/api/platform/tenants/:id/owner-invitation` | — |
+| POST | `/api/platform/tenants/:id/invitations` | — |
+| POST | `/api/platform/tenants/:id/invitations/:invId/:cmd` | команды: action→invitation.resent, action→invitation.revoked |
+| PUT | `/api/platform/tenants/:id/members/:mid/access` | — |
+| POST | `/api/platform/tenants/:id/members/:mid/revoke` | — |
+| POST | `/api/platform/tenants/:id/support-access` | — |
+| POST | `/api/platform/support-access/:id/end` | — |
+| GET | `/api/platform/support-access` | — |
+| GET | `/api/platform/users` | — |
+| GET | `/api/platform/users/:id` | — |
+| POST | `/api/platform/users/:id/:cmd` | команды: action→platform.password_reset_sent, action→platform.mfa_reset, action→platform.user_locked, action→platform.user_unlocked, action→platform.sessions_revoked |
+| GET | `/api/platform/audit` | — |
 
 ## Рабочее пространство: контекст, сводка, организация, объекты, ресурсы, команда, клиенты, журнал
 
@@ -159,4 +173,4 @@
 
 Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
 
-Всего маршрутов: 97.
+Всего маршрутов: 111.
