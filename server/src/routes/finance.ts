@@ -68,7 +68,7 @@ financeRoutes.get('/overview', async (c) => {
   });
 });
 
-async function debtRows(q: Q, tenantId: string, today: string) {
+export async function debtRows(q: Q, tenantId: string, today: string) {
   return q.query<any>(
     `WITH inv AS (SELECT i.client_id, i.total_minor, i.due_on, ${INVOICE_PAID_SQL} AS paid FROM fin_invoices i WHERE i.tenant_id=$1 AND i.status='ISSUED'),
           adv AS (SELECT p.client_id, sum(p.amount_minor - ${PAYMENT_ALLOCATED_SQL}) AS a FROM fin_payments p WHERE p.tenant_id=$1 AND p.status='CONFIRMED' GROUP BY p.client_id),

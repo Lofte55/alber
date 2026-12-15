@@ -409,3 +409,13 @@ a.bl-row:hover .bl-label { color: var(--ui-accent-ink); }
 .wg-c > span { display: block; width: 100%; }
 .viz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 @media (max-width: 640px) { .bl-row { grid-template-columns: 110px minmax(0, 1fr) 30px; } .track-row { grid-template-columns: 40px minmax(0, 1fr) 44px; } .slot { height: 22px; } }
+
+/* Печать отчёта / сохранение в PDF: без меню и панели */
+@media print {
+  .sidebar, .topbar, .no-print, .support-bar, .toast { display: none !important; }
+  .shell { display: block !important; } .main { margin: 0 !important; padding: 0 !important; }
+  .page { padding: 0 !important; max-width: none !important; }
+  .card { break-inside: avoid; box-shadow: none !important; border: 1px solid #ddd !important; }
+  .report-section { break-inside: auto; }
+  body { background: #fff !important; }
+}

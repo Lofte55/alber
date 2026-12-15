@@ -6,6 +6,7 @@ import { api, ApiError, queryClient } from '../api';
 import { useMe, logout } from '../auth';
 import { useWs } from '../shell';
 import { DashboardOccupancy } from './occupancy';
+import { Workdesk } from './reports';
 import { Alert, Button, Chip, EmptyState, ErrorState, Input, OkChip, PageHeader, PageSkeleton, Skeleton, useToast, cx } from '../ui';
 import { t, fmtDateTime, fmtNum, plural } from '../i18n';
 
@@ -70,6 +71,7 @@ export function DashboardPage() {
             )}
           </section>
 
+          <Workdesk />
           <DashboardOccupancy tenantId={tenantId} base={base} />
 
           <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)', alignItems: 'start' }} data-grid="dash">

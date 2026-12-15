@@ -22,6 +22,7 @@ const FILES = [
   ['bookings.ts', '/api/t/:tenantId/bookings', 'Этап B — бронирования'],
   ['svh.ts', '/api/t/:tenantId/svh', 'Этап C — СВХ'],
   ['finance.ts', '/api/t/:tenantId/finance', 'Этап D — финансы'],
+  ['reports.ts', '/api/t/:tenantId', 'Этап E — отчёты, очередь проблем, рабочий стол'],
 ];
 let api = `# API ALBER\n\n> ${stamp}\n\nВсе изменяющие запросы требуют заголовок \`x-svh-csrf: 1\` и сессионную cookie \`svh_sid\`. Ошибки: \`{ code, message, details }\`.\nКоманды вида \`/:id/:cmd\` перечислены в колонке «Права/команды» по коду обработчика. Несколько прав через запятую или «/» — достаточно любого.\n«—» в маршрутах \`/api/t/:tenantId\` — нужен только активный доступ к предприятию (сессия + членство); в \`/api/auth\` — публичный или по сессии; в \`/api/platform\` — админ платформы с MFA.\n\n`;
 let total = 0;

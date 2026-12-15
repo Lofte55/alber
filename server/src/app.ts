@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { runJob } from './jobs.ts';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
 import type { Db } from './db.ts';
@@ -120,6 +121,14 @@ export function createApp(db: Db) {
   });
 
   app.get('/api/health', (c) => c.json({ ok: true }));
+  // Плановые задачи (Vercel Cron шлёт Authorization: Bearer CRON_SECRET). Без секрета маршрут закрыт.
+  app.get('/api/cron/:job', async (c) => {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || c.req.header('authorization') !== `Bearer ${secret}`) throw new AppError(401, 'UNAUTHENTICATED', 'Нет доступа');
+    const job = c.req.param('job');
+    if (job !== 'morning' && job !== 'evening') throw new AppError(404, 'NOT_FOUND', 'Задача не найдена');
+    return c.json({ job, results: await runJob(db, job) });
+  });
   app.route('/api/auth', authRoutes);
   app.route('/api/t/:tenantId', tenantRoutes);
   app.route('/api/platform', platformRoutes);

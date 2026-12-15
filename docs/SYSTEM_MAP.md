@@ -20,6 +20,9 @@ svh-platform/
 │  │  ├─ services.ts         контекст членства, requirePerm/requireSite, аудит, уведомления, нумерация
 │  │  ├─ storage.ts          файлы: приватный Vercel Blob или локальный диск
 │  │  ├─ analytics.ts        визуальная занятость: пути, склады, ряды по дням, сетка мест
+│  │  ├─ reports.ts          реестр 12 отчётов (утренний, вечерний, …), построение по правам
+│  │  ├─ problems.ts         очередь проблем: распознавание из процессов, синхронизация, уведомления
+│  │  ├─ jobs.ts             плановые задачи morning/evening (cron), журнал job_runs
 │  │  ├─ finance.ts          финансы: каталог услуг, тарифы, расчёт в тиынах, сбор услуг, сверки, готовность выдачи СВХ
 │  │  ├─ seed.ts             демо-предприятия и учётки
 │  │  └─ routes/
@@ -31,6 +34,7 @@ svh-platform/
 │  │     ├─ rail.ts          тупик: соглашения, заявки, визиты, перепись, расхождения, взвешивания, CSV
 │  │     ├─ bookings.ts      брони ресурсов с проверкой ёмкости
 │  │     ├─ svh.ts           СВХ: прибытия, партии, таможня, операции, выдача, инциденты
+│  │     ├─ reports.ts       отчёты (версии, Excel), очередь проблем, рабочий стол
 │  │     └─ finance.ts       финансы: договоры, тарифы, журнал услуг, начисления, неустойки, сверки, счета, оплаты, долги
 │  └─ test/                  access, rail, svh, e2e (node:test, in-memory Postgres)
 ├─ web/
@@ -70,6 +74,8 @@ svh-platform/
 | `/app/:t/settings/organization`, `sites`, `team`, `roles` | настройки | `pages/settings.tsx` |
 | `/app/:t/rail`, `rail/wagons[/:id]`, `rail/requests`, `rail/reconciliation[/:id]`, `rail/weighings`, `rail/agreements` | тупик | `pages/rail.tsx` |
 | `/app/:t/bookings` | брони | `pages/bookings.tsx` |
+| `/app/:t/reports?key=…&run=…` | отчёты, версии, Excel, печать | `pages/reports.tsx` |
+| `/app/:t/problems` | очередь проблем | `pages/reports.tsx` (ProblemsPage) |
 | `/app/:t/finance?tab=…` | финансы: обзор, начисления, журнал услуг, сверки, счета, оплаты, договоры, тарифы, неустойки | `pages/finance.tsx` |
 | `/app/:t/svh`, `svh/arrivals/new`, `svh/arrivals/:id`, `svh/consignments/:id` | СВХ | `pages/svh.tsx` |
 
@@ -113,4 +119,7 @@ svh-platform/
 | Новый график или схема занятости | данные — `server/src/analytics.ts`; рисование — `web/src/viz.tsx`; размещение — `web/src/pages/occupancy.tsx` | цвета — `VIZ` в `viz.tsx`; статусы всегда с иконкой и подписью |
 | Новая услуга из фактов | `SERVICE_CATALOG` и `collectServices` в `server/src/finance.ts` | ключ идемпотентности `ИСТОЧНИК:id`; проверить тест повторного сбора |
 | Правило расчёта суммы | `priceLine` в `server/src/finance.ts` | только BigInt, не float; версия формулы пишется в `calc` |
+| Новый отчёт | `REPORTS` и `BUILDERS` в `server/src/reports.ts` | права в `perm`; тест «каждый отчёт строится» проверит |
+| Новый вид проблемы | `detectProblems`, `KIND_PERM`, `KIND_LABEL` в `server/src/problems.ts` | ключ `ВИД:id` — по нему проблема закрывается сама |
+| Время утреннего/вечернего отчёта | `crons` в `vercel.json` (UTC) | Алматы = UTC+5 |
 | Демо-данные | `server/src/seed.ts` | на проде грузятся только в пустую базу при `SEED_DEMO=1` |

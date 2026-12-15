@@ -9,6 +9,7 @@ import {
 import { newToken, sha256 } from '../lib.ts';
 import { config } from '../config.ts';
 import { buildAnalytics } from '../analytics.ts';
+import { runJob } from '../jobs.ts';
 
 /**
  * Админка платформы (ТЗ §3): предприятия, пользователи, доступы, безопасность учёток, журнал платформы.
@@ -427,6 +428,20 @@ platformRoutes.post('/users/:id/:cmd', async (c) => {
     }
   });
   return c.json({ ok: true });
+});
+
+// ═══════════ Плановые задачи: ручной запуск и журнал ═══════════
+platformRoutes.post('/jobs/:job', async (c) => {
+  const job = c.req.param('job');
+  if (job !== 'morning' && job !== 'evening') throw notFound();
+  const results = await runJob(c.get('db'), job);
+  await audit(c.get('db'), { actor: actor(c), action: `platform.job_${job}`, changes: { tenants: results.length } });
+  return c.json({ results });
+});
+
+platformRoutes.get('/jobs', async (c) => {
+  const items = await c.get('db').query(`SELECT j.job, j.run_key, j.status, j.error, j.result, j.started_at, j.finished_at, t.name AS tenant_name FROM job_runs j LEFT JOIN tenants t ON t.id=j.tenant_id ORDER BY j.started_at DESC LIMIT 100`);
+  return c.json({ items });
 });
 
 // ═══════════ Журнал платформы ═══════════

@@ -354,6 +354,8 @@ export const AUDIT_LABEL: Record<string, string> = {
   'platform.user_locked': 'Платформа заблокировала учётку', 'platform.user_unlocked': 'Платформа разблокировала учётку', 'platform.sessions_revoked': 'Платформа завершила сессии',
   'support.access_started': 'Поддержка платформы открыла просмотр', 'support.access_ended': 'Поддержка платформы закрыла просмотр',
   'auth.login': 'Вход', 'auth.login_failed': 'Неудачный вход',
+  'report.generated': 'Сформирована версия отчёта', 'report.exported': 'Выгрузка отчёта в Excel', 'problem.assign': 'Назначен ответственный за проблему', 'problem.start': 'Проблема взята в работу', 'problem.note': 'Комментарий к проблеме', 'problem.dismiss': 'Проблема снята',
+  'platform.job_morning': 'Запуск утренних задач', 'platform.job_evening': 'Запуск вечерних задач',
   'finance.tariff_created': 'Новая версия тарифа', 'finance.service_updated': 'Изменена услуга', 'finance.contract_created': 'Создан договор', 'finance.contract_updated': 'Изменён договор',
   'finance.contract_send': 'Договор на подписи', 'finance.contract_sign': 'Подпись договора', 'finance.contract_activate': 'Договор введён в действие', 'finance.contract_terminate': 'Договор расторгнут',
   'finance.event_created': 'Записана услуга', 'finance.event_confirm': 'Подтверждена услуга', 'finance.event_void': 'Аннулирована услуга', 'finance.event_not-billable': 'Услуга не к оплате',

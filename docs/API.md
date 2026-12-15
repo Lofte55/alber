@@ -53,6 +53,8 @@
 | GET | `/api/platform/users` | — |
 | GET | `/api/platform/users/:id` | — |
 | POST | `/api/platform/users/:id/:cmd` | команды: action→platform.password_reset_sent, action→platform.mfa_reset, action→platform.user_locked, action→platform.user_unlocked, action→platform.sessions_revoked |
+| POST | `/api/platform/jobs/:job` | — |
+| GET | `/api/platform/jobs` | — |
 | GET | `/api/platform/audit` | — |
 
 ## Рабочее пространство: контекст, сводка, организация, объекты, ресурсы, команда, клиенты, журнал
@@ -214,6 +216,24 @@
 | POST | `/api/t/:tenantId/finance/allocations/:id/reverse` | — |
 | GET | `/api/t/:tenantId/finance/lookups` | — |
 
+## Этап E — отчёты, очередь проблем, рабочий стол
+
+Файл: `server/src/routes/reports.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/reports` | report.read, report.finance.read, audit.read |
+| GET | `/api/t/:tenantId/reports/runs/:id` | — |
+| GET | `/api/t/:tenantId/reports/:key` | — |
+| GET | `/api/t/:tenantId/reports/:key/runs` | — |
+| POST | `/api/t/:tenantId/reports/:key/runs` | — |
+| GET | `/api/t/:tenantId/reports/:key/export.xlsx` | report.export |
+| GET | `/api/t/:tenantId/problems` | — |
+| GET | `/api/t/:tenantId/problems/:id` | — |
+| GET | `/api/t/:tenantId/problems/:id/assignees` | — |
+| POST | `/api/t/:tenantId/problems/:id/:cmd` | —<br>команды: assign, start, note, dismiss |
+| GET | `/api/t/:tenantId/workdesk` | — |
+
 Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
 
-Всего маршрутов: 147.
+Всего маршрутов: 160.

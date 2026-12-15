@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import { Siren } from 'lucide-react';
 import {
   Bell, Building2, Briefcase, ChevronDown, FileText, History, LayoutDashboard, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen,
   Search, Settings, ShieldCheck, TrainFront, Users, Wallet, Warehouse, ChartColumn, ArrowRight, MapPin, KeyRound, Repeat,
@@ -70,6 +71,7 @@ function useNav(): { group?: string; items: NavItem[] }[] {
     { items: [
       { to: '/dashboard', label: t('nav.overview'), icon: <LayoutDashboard />, show: true },
       { to: '/notifications', label: t('nav.notifications'), icon: <Bell />, show: true, badge: ctx.unreadNotifications },
+      { to: '/problems', label: 'Очередь проблем', icon: <Siren />, show: can('rail.observe', 'svh.read', 'finance.read') },
     ] },
     { group: t('nav.ops'), items: [
       { to: '/svh', label: t('nav.svh'), icon: <Warehouse />, show: mod('SVH') && can('svh.read') },
@@ -82,7 +84,7 @@ function useNav(): { group?: string; items: NavItem[] }[] {
     ] },
     { group: t('nav.money'), items: [
       { to: '/finance', label: t('nav.finance'), icon: <Wallet />, show: can('finance.read', 'contract.manage', 'tariff.manage') },
-      { to: '/module/reports', label: t('nav.reports'), icon: <ChartColumn />, show: admin, pending: true },
+      { to: '/reports', label: t('nav.reports'), icon: <ChartColumn />, show: can('report.read', 'report.finance.read', 'audit.read') },
     ] },
     { group: t('nav.admin'), items: [
       { to: '/settings/organization', label: t('nav.organization'), icon: <Building2 />, show: can('tenant.manage', 'legal.manage') },
@@ -156,6 +158,7 @@ function Shell({ children }: { children: ReactNode }) {
 
 const CRUMB: Record<string, string> = {
   dashboard: t('nav.overview'), notifications: t('nav.notifications'), clients: t('nav.clients'), brokers: t('nav.brokers'), audit: t('nav.audit'),
+  problems: 'Очередь проблем',
   profile: t('nav.profile'), onboarding: t('nav.onboarding'), organization: t('nav.organization'), sites: t('nav.sites'), team: t('nav.team'), roles: t('nav.roles'),
   settings: t('nav.settings'), module: 'Модули', svh: t('nav.svh'), rail: t('nav.rail'), places: t('nav.places'), finance: t('nav.finance'), reports: t('nav.reports'),
   arrivals: 'Прибытия', consignments: 'Партии', new: 'Новое', wagons: 'Вагоны', requests: 'Заявки', reconciliation: 'Перепись', weighings: 'Взвешивания', agreements: 'Соглашения', bookings: t('nav.places'),

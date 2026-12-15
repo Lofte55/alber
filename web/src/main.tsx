@@ -16,6 +16,7 @@ import { PlatformLayout, PlatformOverviewPage, PlatformRequestsPage, PlatformTen
 import { RailOverviewPage, WagonsPage, WagonCardPage, RequestsPage, CensusListPage, CensusPage, WeighingsPage, AgreementsPage } from './pages/rail';
 import { BookingsPage } from './pages/bookings';
 import { FinancePage } from './pages/finance';
+import { ReportsPage, ProblemsPage } from './pages/reports';
 import { SvhOverviewPage, NewArrivalPage, ArrivalCardPage, ConsignmentCardPage } from './pages/svh';
 
 function Home() {
@@ -78,6 +79,8 @@ const router = createBrowserRouter([
       { path: 'rail/agreements', element: <AgreementsPage /> },
       { path: 'bookings', element: <BookingsPage /> },
       { path: 'finance', element: <FinancePage /> },
+      { path: 'reports', element: <ReportsPage /> },
+      { path: 'problems', element: <ProblemsPage /> },
       { path: 'svh', element: <SvhOverviewPage /> },
       { path: 'svh/arrivals/new', element: <NewArrivalPage /> },
       { path: 'svh/arrivals/:id', element: <ArrivalCardPage /> },
