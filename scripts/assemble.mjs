@@ -21,7 +21,12 @@ await rename(path.join(out, 'index.html'), path.join(out, 'app.html'));
 
 if (existsSync(zip)) {
   // unzip есть на macOS и в образе сборки Vercel; лендинговый index.html занимает «/»
-  execFileSync('unzip', ['-o', '-q', zip, '-d', out]);
+  try {
+    execFileSync('unzip', ['-o', '-q', zip, '-d', out]);
+  } catch {
+    // В образе сборки может не быть unzip — распаковываем стандартной библиотекой Python
+    execFileSync('python3', ['-m', 'zipfile', '-e', zip, out]);
+  }
 } else {
   await writeFile(path.join(out, 'index.html'), '<!doctype html><meta http-equiv="refresh" content="0; url=/login">');
 }

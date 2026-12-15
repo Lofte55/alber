@@ -8,3 +8,5 @@ server-dist
 .vercel
 .DS_Store
 landing/ALBER-site/
+.env*
+.demo-credentials.local
