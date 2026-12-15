@@ -240,3 +240,24 @@ test('returnTo принимает только внутренние маршру
   for (const bad of ['https://evil.test', '//evil.test', '/\\evil', '/login', 'app', '/app\r\nx']) assert.equal(safeReturnTo(bad), null, bad);
   assert.ok(newToken().length >= 40);
 });
+
+test('владелец сам добавляет себе рабочую роль и сразу может работать с вагонами; снять себе роль владельца нельзя', async () => {
+  const c = await loginWithMfa('owner.rail@demo.test');
+  const t1 = await tenantByName('Тупик Северный (демо)');
+  const role = async (k: string) => (await db.one<any>(`SELECT id FROM roles WHERE tenant_id=$1 AND key=$2`, [t1, k])).id;
+  const myM = await db.one<any>(`SELECT m.id FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email='owner.rail@demo.test' AND m.tenant_id=$1`, [t1]);
+  const site = (await db.one<any>('SELECT id FROM sites WHERE tenant_id=$1', [t1])).id;
+  assert.equal((await c.post(`/api/t/${t1}/rail/weighings`, {})).status, 403, 'до назначения роли взвешивать нельзя');
+  assert.equal((await c.put(`/api/t/${t1}/members/${myM.id}/access`, { roleIds: [await role('owner'), await role('rail_dispatcher')], allSites: false, siteIds: [site] })).status, 403, 'сузить себе объекты нельзя');
+  const r = await c.put(`/api/t/${t1}/members/${myM.id}/access`, { roleIds: [await role('owner'), await role('rail_dispatcher')], allSites: true, reason: 'Сам веду вагоны' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const v = await c.post(`/api/t/${t1}/rail/visits`, { siteId: site, number: '51990012', status: 'EXPECTED', on: new Date().toISOString().slice(0, 10) });
+  assert.ok([201, 400].includes(v.status), 'команда диспетчера проходит проверку прав');
+  assert.notEqual(v.status, 403);
+  const ev = await db.one<any>(`SELECT reason FROM audit_events WHERE tenant_id=$1 AND action='member.access_changed' AND entity_id=$2 ORDER BY id DESC LIMIT 1`, [t1, myM.id]);
+  assert.equal(ev.reason, 'Сам веду вагоны');
+  // Не владелец — свои права менять по-прежнему нельзя
+  const d = await loginWithMfa('dispatcher@demo.test');
+  const dm = await db.one<any>(`SELECT m.id FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email='dispatcher@demo.test' AND m.tenant_id=$1`, [t1]);
+  assert.equal((await d.put(`/api/t/${t1}/members/${dm.id}/access`, { roleIds: [await role('rail_dispatcher'), await role('manager')], allSites: true })).status, 403);
+});

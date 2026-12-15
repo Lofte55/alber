@@ -279,7 +279,7 @@ export function ResourceDrawer({ item, siteModules, parents, onClose }: { item: 
 
 // ════════════ Команда ════════════
 export function TeamPage() {
-  const { tenantId, can } = useWs();
+  const { tenantId, ctx, can } = useWs();
   const [sp, setSp] = useSearchParams();
   const toast = useToast();
   const members = useQuery({ queryKey: ['members', tenantId], queryFn: () => api<{ items: any[] }>(`/t/${tenantId}/members`) });
@@ -320,6 +320,7 @@ export function TeamPage() {
                   <td><MfaBadge on={m.mfa_enabled} /></td>
                   <td className="small muted" data-label="В команде с">{fmtDate(m.created_at)}</td>
                   <td className="t-right">
+                    {m.isMe && ctx.isOwner && <Button size="sm" variant="ghost" icon={<ShieldCheck />} onClick={() => setAccess(m)}>Мои роли</Button>}
                     {can('member.manage') && !m.isMe && (
                       <div className="row gap-4" style={{ justifyContent: 'flex-end' }}>
                         <Button size="sm" variant="ghost" icon={<ShieldCheck />} onClick={() => setAccess(m)}>Права</Button>
@@ -381,7 +382,7 @@ export function TeamPage() {
 }
 
 export function AccessDrawer({ mode, member, roles, onClose }: { mode: 'invite' | 'edit'; member?: any; roles: any[]; onClose: () => void }) {
-  const { tenantId, ctx, can } = useWs();
+  const { tenantId, ctx, can, refetch } = useWs();
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -393,18 +394,20 @@ export function AccessDrawer({ mode, member, roles, onClose }: { mode: 'invite' 
     mutationFn: () => mode === 'invite'
       ? api(`/t/${tenantId}/invitations`, { body: { email, name, roleIds, allSites, siteIds } })
       : api(`/t/${tenantId}/members/${member.id}/access`, { method: 'PUT', body: { roleIds, allSites, siteIds } }),
-    onSuccess: () => { inv('members', tenantId); inv('invitations', tenantId); inv('dashboard', tenantId); toast(mode === 'invite' ? `Приглашение отправлено на ${email}` : 'Права обновлены'); onClose(); },
+    onSuccess: () => { inv('members', tenantId); inv('invitations', tenantId); inv('dashboard', tenantId); if (mode === 'edit' && member?.isMe) refetch(); toast(mode === 'invite' ? `Приглашение отправлено на ${email}` : 'Права обновлены'); onClose(); },
     onError: (e) => setErr(e as ApiError),
   });
   const myPerms = new Set(ctx.permissions);
   // Подсказка в UI; окончательно решает сервер.
-  const grantable = (r: any) => r.key === 'owner' ? ctx.isOwner : (can('tenant.manage') || r.permissions.every((p: string) => myPerms.has(p)));
+  const self = mode === 'edit' && !!member?.isMe;
+  const grantable = (r: any) => (self && r.key === 'owner') ? false : r.key === 'owner' ? ctx.isOwner : (can('tenant.manage') || r.permissions.every((p: string) => myPerms.has(p)));
   const toggleRole = (id: string) => setRoleIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
   const highRisk = roles.filter((r) => roleIds.includes(r.id)).some((r) => r.permissions.some((p: string) => ['tenant.manage', 'member.invite', 'member.manage', 'tariff.manage', 'charge.approve', 'invoice.record', 'payment.confirm', 'report.finance.read', 'svh.release.verify', 'svh.issue'].includes(p)));
   return (
     <Drawer open title={mode === 'invite' ? 'Пригласить сотрудника' : `Права: ${member.name}`} sub={mode === 'edit' ? member.email : 'Сотрудник получит письмо со ссылкой и сам задаст пароль'} onClose={onClose}
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={m.isPending} disabled={!roleIds.length || (mode === 'invite' && !email) || (!allSites && !siteIds.length)} onClick={() => m.mutate()}>{mode === 'invite' ? 'Отправить приглашение' : t('common.save')}</Button></>}>
       {err && <Alert tone="err">{err.message}</Alert>}
+      {self && <Alert tone="info" title="Ваши роли">Добавьте себе рабочие роли — например, «Диспетчер тупика» или «Оператор СВХ», — чтобы самому вести вагоны, взвешивания и грузы. Роль владельца и доступ ко всем объектам остаются; изменение попадёт в журнал.</Alert>}
       {mode === 'invite' && (
         <div className="grid grid-2">
           <Input label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} fieldClass="span-2" error={err?.fields.email} />
@@ -420,7 +423,7 @@ export function AccessDrawer({ mode, member, roles, onClose }: { mode: 'invite' 
               <label key={r.id} className="option-card" style={{ cursor: ok ? 'pointer' : 'not-allowed', opacity: ok ? 1 : 0.5 }} aria-pressed={roleIds.includes(r.id)}>
                 <input type="checkbox" className="sr-only" checked={roleIds.includes(r.id)} disabled={!ok} onChange={() => toggleRole(r.id)} />
                 <span className="oc-icon">{roleIds.includes(r.id) ? <Check size={18} /> : <Users size={18} />}</span>
-                <span className="stack gap-4"><strong>{r.name}</strong><span className="small muted">{r.description}</span>{!ok && <span className="xs">Нельзя выдать права, которых нет у вас</span>}</span>
+                <span className="stack gap-4"><strong>{r.name}</strong><span className="small muted">{r.description}</span>{!ok && <span className="xs">{self && r.key === 'owner' ? 'Роль владельца у себя не снимается' : 'Нельзя выдать права, которых нет у вас'}</span>}</span>
               </label>
             );
           })}
@@ -429,7 +432,7 @@ export function AccessDrawer({ mode, member, roles, onClose }: { mode: 'invite' 
       {highRisk && <Alert tone="info" title="Потребуется двухфакторная защита">У выбранных ролей есть полномочия высокого риска — при входе сотрудник настроит приложение-аутентификатор.</Alert>}
       <div className="field">
         <span className="field-label">Доступ к объектам</span>
-        <Checkbox checked={allSites} disabled={!ctx.allSites} onChange={setAllSites}>Все объекты, включая будущие</Checkbox>
+        <Checkbox checked={allSites} disabled={!ctx.allSites || self} onChange={setAllSites}>Все объекты, включая будущие</Checkbox>
         {!allSites && (
           <div className="stack gap-8" style={{ paddingLeft: 28 }}>
             {ctx.sites.map((s) => <Checkbox key={s.id} checked={siteIds.includes(s.id)} onChange={(v) => setSiteIds((x) => (v ? [...x, s.id] : x.filter((y) => y !== s.id)))}>{s.name} <span className="fog small">({s.modules.map((m) => t(`module.${m}`)).join(', ')})</span></Checkbox>)}

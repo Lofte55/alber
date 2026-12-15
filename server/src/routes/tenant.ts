@@ -416,8 +416,16 @@ tenantRoutes.put('/members/:id/access', async (c) => {
   const target = await db.one<any>(`SELECT id, user_id FROM memberships WHERE tenant_id=$1 AND id=$2 AND status='ACTIVE'`, [ctx.tenant.id, id]);
   if (!target) throw notFound();
   if (target.user_id === ctx.userId) {
-    await log(c, { action: 'member.access_denied', outcome: 'DENIED', reason: 'SELF_CHANGE', entityType: 'membership', entityId: id, changes: b });
-    throw forbidden('Нельзя изменять собственные права. Попросите другого администратора.');
+    // Владелец может сам добавить или снять себе рабочие роли (диспетчер, оператор СВХ и т. д.) — решение владельца 15.12.2026.
+    // Роль владельца и доступ ко всем объектам у себя снять нельзя; остальным сотрудникам менять свои права нельзя.
+    const ownerRole = (await db.one<any>(`SELECT id FROM roles WHERE tenant_id=$1 AND key='owner'`, [ctx.tenant.id])).id;
+    const reason = !ctx.isOwner ? 'SELF_CHANGE' : !b.roleIds.includes(ownerRole) ? 'SELF_OWNER_REMOVAL' : !b.allSites ? 'SELF_SCOPE_NARROWING' : null;
+    if (reason) {
+      await log(c, { action: 'member.access_denied', outcome: 'DENIED', reason, entityType: 'membership', entityId: id, changes: b });
+      throw forbidden(reason === 'SELF_CHANGE' ? 'Нельзя изменять собственные права. Попросите владельца или администратора.'
+        : reason === 'SELF_OWNER_REMOVAL' ? 'Роль владельца у себя снять нельзя — сначала назначьте другого владельца, и пусть он изменит ваши права.'
+        : 'Владелец работает со всеми объектами — сузить себе доступ нельзя.');
+    }
   }
   try {
     await assertCanGrant(db, ctx, b.roleIds);

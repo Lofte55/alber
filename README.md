@@ -11,7 +11,7 @@
 ```bash
 npm install
 npm run dev        # API :4100 + кабинет :5180 → http://localhost:5180/login
-npm test           # 54 теста, включая сквозной прогон всех функций и админку
+npm test           # 55 тестов, включая сквозной прогон всех функций и админку
 npm run typecheck
 npm run build      # сборка как на Vercel: dist/ (лендинг + кабинет) и server-dist/ (API)
 npm run docs       # пересобрать справочники API, модели данных и ролей из кода

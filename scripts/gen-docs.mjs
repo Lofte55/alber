@@ -84,6 +84,6 @@ for (const r of ROLE_TEMPLATES) ro += `| \`${r.key}\` | ${r.name} | ${r.descript
 ro += `\n## Матрица прав\n\n🔐 — полномочие высокого риска: его носитель обязан включить MFA.\n\n| Право | Описание | ${ROLE_TEMPLATES.map((r) => short[r.key] ?? r.key).join(' | ')} |\n|---|---|${ROLE_TEMPLATES.map(() => ':-:').join('|')}|\n`;
 for (const [k, d] of Object.entries(PERMISSIONS)) ro += `| \`${k}\`${MFA_PERMISSIONS.includes(k) ? ' 🔐' : ''} | ${d} | ${ROLE_TEMPLATES.map((r) => (r.permissions.includes(k) ? '●' : '')).join(' | ')} |\n`;
 ro += `\nСокращения: ${ROLE_TEMPLATES.map((r) => `${short[r.key] ?? r.key} — ${r.name}`).join('; ')}.\n`;
-ro += '\nПравила выдачи прав: нельзя выдать права, которых нет у себя; нельзя менять собственные права; нельзя снять последнего владельца; MFA владельца сбрасывает только владелец.\n';
+ro += '\nПравила выдачи прав: нельзя выдать права, которых нет у себя; свои права менять нельзя, кроме владельца — он сам добавляет себе рабочие роли («Мои роли»), не снимая роль владельца; нельзя снять последнего владельца; MFA владельца сбрасывает только владелец.\n';
 writeFileSync(path.join(root, 'docs/ROLES.md'), ro);
 console.log(`docs/API.md (${total + 2} маршрутов), docs/DATA_MODEL.md, docs/ROLES.md — готово`);
