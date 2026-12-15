@@ -801,3 +801,13 @@ _Исключительный доступ поддержки (ТЗ §3): тол
 - `users`: locked_reason text
 - `users`: locked_by uuid REFERENCES users(id)
 
+## 005_storage_area.sql
+
+Занятая площадь партии на хранении (решение владельца 15.12.2026): оператор указывает м² при выгрузке,
+
+Изменения существующих таблиц:
+
+- `svh_consignments`: stored_area_m2 numeric(12,2)
+- `svh_movements`: area_m2 numeric(12,2)
+- `svh_operations`: area_m2 numeric(12,2)
+

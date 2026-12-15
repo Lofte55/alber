@@ -12,6 +12,7 @@ import {
 } from '../ui';
 import { fmtDateTime, fmtNum, fmtDate } from '../i18n';
 import { DocumentsCard, AUDIT_LABEL } from './directory';
+import { SvhOccupancyLive } from './occupancy';
 
 type Tone = 'ok' | 'warn' | 'err' | 'info' | 'dark';
 const STATE: Record<string, [string, Tone]> = {
@@ -130,6 +131,7 @@ export function SvhOverviewPage() {
           <KpiCard label="Транзит дальше" value={k.onwardTransit} foot="не считается грузом СВХ" onClick={() => go('transit')} />
         </section>
       )}
+      <SvhOccupancyLive tenantId={tenantId} filter={filter} base={base} />
       <SvhTabs counts={ov.data?.tabs} />
       <div className="card">
         {tab === 'arrivals' ? (
@@ -435,7 +437,7 @@ export function ConsignmentCardPage() {
   const closed = k.placement === 'ISSUED';
   const url = (cmd: string) => `/t/${tenantId}/svh/consignments/${id}/${cmd}`;
   const memberOpts = (members.data?.items ?? []).map((m) => ({ value: m.id, label: m.name }));
-  const storageOpts = (gates.data?.storage ?? []).map((r: any) => ({ value: r.id, label: `${r.code} · ${r.name}` }));
+  const storageOpts = (gates.data?.storage ?? []).map((r: any) => ({ value: r.id, label: `${r.code} · ${r.name}${r.capacity_unit === 'м²' && r.capacity_value != null ? ` (${fmtNum(r.capacity_value)} м²)` : ''}`, unit: r.capacity_unit as string | null }));
   const done = new Set(k.checks.map((c: any) => c.item));
   const openInc = k.incidents.filter((i: any) => i.status !== 'RESOLVED');
   const startedOp = k.operations.find((o: any) => o.status === 'STARTED');
@@ -708,11 +710,12 @@ function MissingDocsDrawer({ url, initial, onClose }: { url: string; initial: st
   );
 }
 
-function OpFinishDrawer({ url, op, k, storageOpts, onClose }: { url: string; op: any; k: any; storageOpts: { value: string; label: string }[]; onClose: () => void }) {
+function OpFinishDrawer({ url, op, k, storageOpts, onClose }: { url: string; op: any; k: any; storageOpts: { value: string; label: string; unit?: string | null }[]; onClose: () => void }) {
   const toast = useToast();
-  const f = useForm({ weightKg: k.declared_weight_kg != null ? String(Number(k.declared_weight_kg)) : '', packages: k.packages != null ? String(k.packages) : '', condition: 'OK', conditionNote: '', toResourceId: op.to_resource_id ?? '' });
+  const f = useForm({ weightKg: k.declared_weight_kg != null ? String(Number(k.declared_weight_kg)) : '', packages: k.packages != null ? String(k.packages) : '', condition: 'OK', conditionNote: '', toResourceId: op.to_resource_id ?? '', areaM2: k.stored_area_m2 != null ? String(Number(k.stored_area_m2)) : '' });
+  const byArea = ['UNLOAD', 'MOVE'].includes(op.kind) && storageOpts.find((o) => o.value === f.values.toResourceId)?.unit === 'м²';
   const m = useMutation({
-    mutationFn: () => api(url, { body: { weightKg: f.values.weightKg === '' ? null : Number(f.values.weightKg.replace(',', '.')), packages: f.values.packages === '' ? null : Number(f.values.packages), condition: f.values.condition, conditionNote: f.values.conditionNote || null, toResourceId: f.values.toResourceId || null } }),
+    mutationFn: () => api(url, { body: { weightKg: f.values.weightKg === '' ? null : Number(f.values.weightKg.replace(',', '.')), packages: f.values.packages === '' ? null : Number(f.values.packages), condition: f.values.condition, conditionNote: f.values.conditionNote || null, toResourceId: f.values.toResourceId || null, areaM2: f.values.areaM2 === '' ? null : Number(f.values.areaM2.replace(',', '.')) } }),
     onSuccess: () => { inv('svh-k', 'svh-list', 'svh-overview'); toast('Операция завершена'); onClose(); },
     onError: f.fromError,
   });
@@ -721,6 +724,7 @@ function OpFinishDrawer({ url, op, k, storageOpts, onClose }: { url: string; op:
     <Drawer open title="Завершить операцию" onClose={onClose} dirty={f.dirty} footer={<><Button onClick={onClose}>Отмена</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>Завершить</Button></>}>
       {err && !Object.keys(err.fields).length && <Alert tone="err">{err.message}</Alert>}
       {op.kind !== 'INSPECTION' && <Select label="Место хранения" required options={storageOpts} {...f.bind('toResourceId')} />}
+      {byArea && <Input label="Занятая площадь, м²" required inputMode="decimal" {...f.bind('areaM2')} hint="Сколько места занял груз — из этого строится заполненность склада" />}
       {op.kind === 'UNLOAD' && (
         <div className="grid grid-2">
           <Input label="Фактический вес, кг" required inputMode="decimal" {...f.bind('weightKg')} hint={`По документам: ${fmtNum(k.declared_weight_kg)}`} />

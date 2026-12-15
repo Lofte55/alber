@@ -78,7 +78,7 @@ async function prepare(k: string, skip: string[] = []) {
   await cmd(operator, k, 'customs-request', { type: 'UNLOAD' });
   assert.equal((await cmd(lead, k, 'customs-decision', { type: 'UNLOAD', status: 'CONFIRMED', inspector: 'Инспектор А.', evidence: 'Звонок инспектора' })).status, 200);
   assert.equal((await cmd(operator, k, 'operation-start', { kind: 'UNLOAD', svhRepresentativeId: LEAD_ID, clientRepPresence: 'PRESENT', toResourceId: WH, equipment: ['погрузчик'] })).status, 200);
-  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 1000, packages: 10, condition: 'OK' })).status, 200);
+  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 1000, packages: 10, areaM2: 12, condition: 'OK' })).status, 200);
   if (!skip.includes('dt')) assert.equal((await cmd(operator, k, 'dt-check', { number: `ДТ-${k.slice(0, 6)}`, docDate: today, weightKg: 1000, packages: 10 })).json.result, 'MATCHED');
   if (!skip.includes('release')) {
     await cmd(operator, k, 'customs-request', { type: 'RELEASE' });
@@ -151,7 +151,7 @@ test('QA-15/16: транзит закрыт, клиент сообщил — в�
   assert.equal((await cmd(operator, k, 'customs-decision', { type: 'UNLOAD', status: 'CONFIRMED', inspector: 'И.', evidence: 'Звонок инспектора' })).status, 403);
   assert.equal((await cmd(lead, k, 'customs-decision', { type: 'UNLOAD', status: 'CONFIRMED', inspector: 'Инспектор В.', evidence: 'Звонок инспектора' })).status, 200);
   assert.equal((await cmd(operator, k, 'operation-start', { kind: 'UNLOAD', svhRepresentativeId: LEAD_ID, clientRepPresence: 'ABSENT', toResourceId: WH })).status, 200);
-  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 1000, packages: 10, condition: 'OK' })).status, 200);
+  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 1000, packages: 10, areaM2: 12, condition: 'OK' })).status, 200);
   const card = await lead.get(P(`/consignments/${k}`));
   assert.equal(card.json.placement, 'STORED');
   assert.equal(card.json.issueChecks.find((x: any) => x.key === 'customs').ok, false);
@@ -172,7 +172,7 @@ test('QA-17/18: транзитный остаток требует новой п
   await cmd(operator, k, 'customs-request', { type: 'UNLOAD' });
   await cmd(lead, k, 'customs-decision', { type: 'UNLOAD', status: 'CONFIRMED', inspector: 'Инспектор Г.', evidence: 'Звонок инспектора' });
   await cmd(operator, k, 'operation-start', { kind: 'UNLOAD', svhRepresentativeId: LEAD_ID, clientRepPresence: 'PRESENT', toResourceId: WH });
-  await cmd(operator, k, 'operation-finish', { weightKg: 1000, packages: 10, condition: 'OK' });
+  await cmd(operator, k, 'operation-finish', { weightKg: 1000, packages: 10, areaM2: 12, condition: 'OK' });
   const blocked = await operator.post(P(`/arrivals/${a.id}/leave`));
   assert.equal(blocked.json.code, 'EXIT_BLOCKED', 'без повторного пломбирования не уезжает');
   assert.equal((await operator.post(P(`/arrivals/${a.id}/reseal-photo-sent`))).status, 400, 'фото раньше пломбы нельзя');
@@ -246,8 +246,8 @@ test('QA-24: повреждённая упаковка — инцидент, у�
   await cmd(operator, k, 'customs-request', { type: 'UNLOAD' });
   await cmd(lead, k, 'customs-decision', { type: 'UNLOAD', status: 'CONFIRMED', inspector: 'Инспектор Д.', evidence: 'Звонок инспектора' });
   await cmd(operator, k, 'operation-start', { kind: 'UNLOAD', svhRepresentativeId: LEAD_ID, clientRepPresence: 'PRESENT', toResourceId: WH });
-  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 980, packages: 10, condition: 'DAMAGED' })).status, 400, 'без описания повреждения нельзя');
-  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 980, packages: 10, condition: 'DAMAGED', conditionNote: 'Разорвана плёнка на 2 паллетах' })).status, 200);
+  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 980, packages: 10, areaM2: 12, condition: 'DAMAGED' })).status, 400, 'без описания повреждения нельзя');
+  assert.equal((await cmd(operator, k, 'operation-finish', { weightKg: 980, packages: 10, areaM2: 12, condition: 'DAMAGED', conditionNote: 'Разорвана плёнка на 2 паллетах' })).status, 200);
   const kinds = (await db.query<any>(`SELECT kind FROM svh_incidents WHERE consignment_id=$1 ORDER BY kind`, [k])).map((r) => r.kind);
   assert.deepEqual(kinds, ['DAMAGE', 'WEIGHT_MISMATCH']);
   assert.ok((await db.one<any>(`SELECT count(*)::int AS n FROM notifications WHERE kind='SVH_INCIDENT' AND link LIKE $1`, [`%${k}`])).n >= 1);

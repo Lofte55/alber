@@ -19,6 +19,7 @@ svh-platform/
 │  │  ├─ rbac.ts             права, шаблоны ролей, MFA-полномочия, модули
 │  │  ├─ services.ts         контекст членства, requirePerm/requireSite, аудит, уведомления, нумерация
 │  │  ├─ storage.ts          файлы: приватный Vercel Blob или локальный диск
+│  │  ├─ analytics.ts        визуальная занятость: пути, склады, ряды по дням, сетка мест
 │  │  ├─ seed.ts             демо-предприятия и учётки
 │  │  └─ routes/
 │  │     ├─ auth.ts          вход, MFA, пароль, приглашения, заявка на подключение
@@ -41,6 +42,7 @@ svh-platform/
 │     ├─ ui.tsx              Button, Field, Drawer, ConfirmDialog, EmptyState, Badge…
 │     ├─ i18n.ts             тексты и подписи статусов
 │     ├─ styles.css          дизайн-система ALBER
+│     ├─ viz.tsx             графики: Meter, TrackSchema, TrendChart, DailyBars, BarList, WeekGrid
 │     └─ pages/              экраны (см. ниже)
 ├─ landing/                  лендинг ALBER: build.py → ALBER-site.zip (Python)
 ├─ alber-brand/              бренд-материалы
@@ -105,4 +107,5 @@ svh-platform/
 | Лендинг | `landing/*.html`, `landing/build.py` → `npm run build:landing` | `python3 landing/verify.py` |
 | Действие в админке платформы | `routes/platform.ts` (команды пользователя — `/users/:id/:cmd`) + `pages/platform.tsx` | причина обязательна; запись через `auditUser` / `auditTenant` |
 | Что видно в режиме поддержки | `SUPPORT_PERMISSIONS` в `services.ts` | только права просмотра |
+| Новый график или схема занятости | данные — `server/src/analytics.ts`; рисование — `web/src/viz.tsx`; размещение — `web/src/pages/occupancy.tsx` | цвета — `VIZ` в `viz.tsx`; статусы всегда с иконкой и подписью |
 | Демо-данные | `server/src/seed.ts` | на проде грузятся только в пустую базу при `SEED_DEMO=1` |

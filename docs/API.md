@@ -39,6 +39,7 @@
 | POST | `/api/platform/connect-requests/:id/reject` | — |
 | GET | `/api/platform/tenants` | — |
 | GET | `/api/platform/tenants/:id` | — |
+| GET | `/api/platform/tenants/:id/analytics` | — |
 | PUT | `/api/platform/tenants/:id` | — |
 | POST | `/api/platform/tenants/:id/status` | — |
 | POST | `/api/platform/tenants/:id/owner-invitation` | — |
@@ -93,6 +94,7 @@
 | GET | `/api/t/:tenantId/notifications` | — |
 | POST | `/api/t/:tenantId/notifications/read` | — |
 | GET | `/api/t/:tenantId/search` | — |
+| GET | `/api/t/:tenantId/analytics` | — |
 
 ## Документы и файлы
 
@@ -173,4 +175,4 @@
 
 Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
 
-Всего маршрутов: 111.
+Всего маршрутов: 113.

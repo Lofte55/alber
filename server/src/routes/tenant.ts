@@ -11,6 +11,7 @@ import { documentRoutes } from './documents.ts';
 import { railRoutes, railOverview } from './rail.ts';
 import { bookingRoutes } from './bookings.ts';
 import { svhRoutes, svhOverview } from './svh.ts';
+import { buildAnalytics } from '../analytics.ts';
 
 export const tenantRoutes = new Hono<Env>();
 const tid = (c: C) => c.get('ctx').tenant.id;
@@ -661,6 +662,16 @@ tenantRoutes.get('/search', async (c) => {
   const res = await db.query<any>(`SELECT r.id, r.name, r.code, s.name AS site, r.site_id FROM resources r JOIN sites s ON s.id=r.site_id WHERE r.tenant_id=$1 AND r.site_id = ANY($3::uuid[]) AND (r.name ILIKE '%'||$2||'%' OR r.code ILIKE '%'||$2||'%') LIMIT 6`, [ctx.tenant.id, q, ctx.siteIds]);
   out.push(...res.map((r) => ({ type: 'resource', id: r.id, title: `${r.code} · ${r.name}`, subtitle: r.site, link: `/settings/sites?site=${r.site_id}` })));
   return c.json({ items: out });
+});
+
+/** Визуальная занятость по разрешённым объектам и модулям (схемы, заполненность, ряды по дням). */
+tenantRoutes.get('/analytics', async (c) => {
+  const ctx = c.get('ctx');
+  const siteId = c.req.query('siteId');
+  if (siteId && !ctx.siteIds.includes(siteId)) throw forbidden('Нет доступа к этому объекту');
+  const days = Math.min(60, Math.max(7, Number(c.req.query('days') ?? 14) || 14));
+  return c.json(await buildAnalytics(c.get('db'), ctx.tenant.id, siteId ? [siteId] : ctx.siteIds,
+    { rail: ctx.perms.has('rail.observe'), svh: ctx.perms.has('svh.read'), places: ctx.perms.has('booking.read') }, days));
 });
 
 tenantRoutes.route('/documents', documentRoutes);

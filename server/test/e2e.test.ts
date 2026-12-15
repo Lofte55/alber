@@ -327,7 +327,7 @@ test('Этап C: СВХ — прибытие, оформление, тамож�
   ok(await op.post(K('customs-request'), { type: 'UNLOAD' }), 'unload request');
   ok(await lead.post(K('customs-decision'), { type: 'UNLOAD', status: 'CONFIRMED', inspector: 'Инспектор Е.', evidence: 'Звонок инспектора' }), 'unload confirmed');
   ok(await op.post(K('operation-start'), { kind: 'UNLOAD', svhRepresentativeId: leadId, clientRepPresence: 'PRESENT', toResourceId: wh, equipment: ['погрузчик', 'грузчики'] }), 'unload start');
-  ok(await op.post(K('operation-finish'), { weightKg: 2000, packages: 20, condition: 'OK' }), 'unload finish');
+  ok(await op.post(K('operation-finish'), { weightKg: 2000, packages: 20, areaM2: 12, condition: 'OK' }), 'unload finish');
   // Перемещение и осмотр на складе
   ok(await op.post(K('operation-start'), { kind: 'MOVE', svhRepresentativeId: leadId, clientRepPresence: 'ABSENT', toResourceId: yard }), 'move start');
   ok(await op.post(K('operation-finish'), { condition: 'OK' }), 'move finish');

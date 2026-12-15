@@ -96,6 +96,17 @@ async function seedRail(q: Q, t: string, site: string, by: string, station: stri
   await visit(q, t, site, n(4), tr[1], clients[1], null, 'ON_SITE', shift(today, -3), by, 'Нет действующего трёхстороннего соглашения');
   const v5 = await visit(q, t, site, n(5), tr[1], clients[1], null, 'ON_SITE', shift(today, -3), by, 'Нет действующего трёхстороннего соглашения');
   await visit(q, t, site, n(6), null, clients[0], null, 'EXPECTED', shift(today, 1), by);
+  // История за две недели: поданные и убранные вагоны — чтобы график занятости путей был не пустым
+  for (let i = 0; i < 10; i++) {
+    const on = shift(today, -(14 - i));
+    const off = shift(on, 2 + (i % 4));
+    if (off >= today) continue;
+    const w = await q.one<any>(`INSERT INTO wagons (tenant_id, number) VALUES ($1,$2) ON CONFLICT (tenant_id, number) DO UPDATE SET number=EXCLUDED.number RETURNING id`, [t, n(20 + i)]);
+    await q.query(
+      `INSERT INTO wagon_visits (tenant_id, site_id, wagon_id, track_id, client_id, agreement_id, status, supplied_on, supplied_precision, removed_on, removed_precision, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,'REMOVED',$7,'DATE_ONLY',$8,'DATE_ONLY',$9)`,
+      [t, site, w.id, tr[i % tr.length], clients[i % 2], i % 2 === 0 ? a1 : null, on, off, by]);
+  }
   await q.query(
     `INSERT INTO rail_requests (tenant_id, site_id, number, type, client_id, agreement_id, station, expected_count, wagon_numbers, desired_on, agreed_on, source, station_confirmation, status, created_by)
      VALUES ($1,$2,'З-00001','SUPPLY',$3,$4,$5,1,$6,$7,$7,'CLIENT','Приёмосдатчик станции, по телефону','COORDINATED',$8)`,
@@ -157,7 +168,7 @@ async function seedSvh(q: Q, t: string, site: string, by: { operator: string; le
   const a3 = await arrival('789PVL14', 1500, 1490, { left: true, registered: true });
   const k3 = await consignment(a3, clients[0], 'FOR_SVH', 'Строительные материалы (демо)', 12000, 24, {
     clearance_status: 'KEDEN_RECORDED', short_decl_number: '50101/151226/0000101', short_decl_date: new Date().toISOString().slice(0, 10), keden_recorded_at: ago(1450), keden_source: 'Оператор, Кеден',
-    transit_status: 'CLOSED_CONFIRMED', transit_closed_at: ago(1440), placement: 'STORED', storage_resource_id: wh, actual_weight_kg: 12000, actual_packages: 24, stored_weight_kg: 12000, stored_packages: 24, stored_at: ago(1400),
+    transit_status: 'CLOSED_CONFIRMED', transit_closed_at: ago(1440), placement: 'STORED', storage_resource_id: wh, actual_weight_kg: 12000, actual_packages: 24, stored_weight_kg: 12000, stored_packages: 24, stored_at: ago(1400), stored_area_m2: 96,
     dt_check: 'MATCHED', keden_release_mark_at: ago(60), recipient_check: 'NOT_REQUIRED' });
   for (const it of ['SCAN_BEFORE_PRINT', 'REQUISITES_VERIFIED', 'COPIES_PREPARED', 'PRINT_MARKS']) await check(k3, it);
   await confirm(k3, 'UNLOAD');
@@ -167,7 +178,7 @@ async function seedSvh(q: Q, t: string, site: string, by: { operator: string; le
   const a4 = await arrival('321AAA02', 3000, 2990, { left: true, registered: true });
   const k4 = await consignment(a4, clients[1] ?? clients[0], 'FOR_SVH', 'Запчасти (демо)', 2500, 50, {
     clearance_status: 'KEDEN_RECORDED', short_decl_number: '50101/141226/0000077', transit_status: 'CLOSED_CONFIRMED', placement: 'STORED', storage_resource_id: wh,
-    actual_weight_kg: 2500, actual_packages: 50, stored_weight_kg: 2500, stored_packages: 50, stored_at: ago(2900), dt_check: 'MISMATCH' });
+    actual_weight_kg: 2500, actual_packages: 50, stored_weight_kg: 2500, stored_packages: 50, stored_at: ago(2900), stored_area_m2: 60, dt_check: 'MISMATCH' });
   await confirm(k4, 'UNLOAD');
   await q.query(`INSERT INTO svh_incidents (tenant_id, site_id, consignment_id, arrival_id, kind, description, created_by) VALUES ($1,$2,$3,$4,'DT_MISMATCH','ДТ: 48 мест, по партии 50 мест — запрошено уточнение у брокера',$5)`, [t, site, k4, a4, by.operator]);
 }

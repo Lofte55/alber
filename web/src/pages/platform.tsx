@@ -9,6 +9,7 @@ import { api, ApiError, queryClient } from '../api';
 import { logout, useMe } from '../auth';
 import { Brand } from './public';
 import { AUDIT_LABEL } from './directory';
+import { PlatformTenantOccupancy } from './occupancy';
 import {
   Alert, Button, Checkbox, Chip, ConfirmDialog, Drawer, EmptyState, ErrorState, ErrChip, Input, MfaBadge, NeutralChip, OkChip, PageHeader, Select,
   TableSkeleton, Textarea, WarnChip, useToast,
@@ -241,6 +242,7 @@ export function PlatformTenantPage() {
           ['Вагоны на объекте', stats.wagons_on_site, `открытых заявок: ${stats.rail_requests_open}`], ['Партии СВХ в работе', stats.svh_consignments_open, `прибытий: ${stats.svh_arrivals_active} · инцидентов: ${stats.svh_incidents_open}`],
         ].map(([l, v, f]) => <div key={l as string} className="card metric"><span className="metric-label">{l}</span><span className="metric-value">{fmtNum(v as number)}</span><span className="metric-foot">{f}</span></div>)}
       </section>
+      <PlatformTenantOccupancy tenantId={id!} />
       <div className="xs fog">Клиентов: {fmtNum(stats.clients)} · активных броней: {fmtNum(stats.bookings_active)} · документов: {fmtNum(stats.documents)} · последнее действие: {stats.last_activity_at ? fmtDateTime(stats.last_activity_at) : '—'}</div>
 
       <div className="card">

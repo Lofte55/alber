@@ -282,7 +282,7 @@ svhRoutes.get('/gates', async (c) => {
             (SELECT a.number FROM svh_arrivals a WHERE a.gate_resource_id=r.id AND a.placement<>'LEFT_SITE' ORDER BY a.arrived_at DESC LIMIT 1) AS busy_by
        FROM resources r WHERE r.tenant_id=$1 AND r.site_id=$2 AND r.type='GATE' AND r.is_active ORDER BY r.sort_order, r.code`, [ctx.tenant.id, siteId]);
   const zones = await c.get('db').query(`SELECT id, code, name, capacity_value, capacity_unit FROM resources WHERE tenant_id=$1 AND site_id=$2 AND type='CUSTOMS_ZONE' AND is_active ORDER BY sort_order`, [ctx.tenant.id, siteId]);
-  const storage = await c.get('db').query(`SELECT id, code, name, type FROM resources WHERE tenant_id=$1 AND site_id=$2 AND type = ANY($3::text[]) AND is_active ORDER BY sort_order`, [ctx.tenant.id, siteId, STORAGE_TYPES]);
+  const storage = await c.get('db').query(`SELECT id, code, name, type, capacity_unit, capacity_value FROM resources WHERE tenant_id=$1 AND site_id=$2 AND type = ANY($3::text[]) AND is_active ORDER BY sort_order`, [ctx.tenant.id, siteId, STORAGE_TYPES]);
   return c.json({ gates: rows, zones, storage, suggested: rows.find((g) => !g.busy_by)?.id ?? null });
 });
 
@@ -292,7 +292,7 @@ const K_COLS = `k.*, to_char(k.short_decl_date,'YYYY-MM-DD') AS short_decl_date,
 const K_FROM = `FROM svh_consignments k JOIN clients cl ON cl.id=k.client_id LEFT JOIN clients pc ON pc.id=k.payer_client_id LEFT JOIN brokers b ON b.id=k.broker_id
   LEFT JOIN legal_entities le ON le.id=k.legal_entity_id LEFT JOIN resources r ON r.id=k.storage_resource_id JOIN svh_arrivals a ON a.id=k.arrival_id JOIN sites s ON s.id=k.site_id`;
 
-async function listConsignments(q: Q, tenantId: string, siteIds: string[]) {
+export async function listConsignments(q: Q, tenantId: string, siteIds: string[]) {
   const rows = await q.query<any>(
     `SELECT ${K_COLS},
             (SELECT status FROM svh_customs_confirmations x WHERE x.consignment_id=k.id AND x.type='UNLOAD' ORDER BY x.created_at DESC, x.id DESC LIMIT 1) AS unload_status,
@@ -555,20 +555,27 @@ svhRoutes.post('/consignments/:id/:cmd', async (c) => {
       }
       case 'operation-finish': {
         const b = z.object({ weightKg: z.number().nonnegative().max(1e8).optional().nullable(), packages: z.number().int().nonnegative().max(1e6).optional().nullable(),
-          condition: z.enum(['OK', 'DAMAGED']), conditionNote: opt(500), toResourceId: uuid.optional().nullable() }).parse(body);
+          condition: z.enum(['OK', 'DAMAGED']), conditionNote: opt(500), toResourceId: uuid.optional().nullable(),
+          areaM2: z.number().positive('Площадь больше нуля').max(1e6).optional().nullable() }).parse(body);
         const op = await q.one<any>(`SELECT * FROM svh_operations WHERE consignment_id=$1 AND status='STARTED' FOR UPDATE`, [id]);
         if (!op) throw bad('INVALID_TRANSITION', 'Нет начатой операции');
         if (b.condition === 'DAMAGED' && !b.conditionNote) throw bad('VALIDATION', 'Опишите повреждение', [{ path: 'conditionNote', message: 'Опишите повреждение' }]);
         const to = b.toResourceId ?? op.to_resource_id;
         if (to) await siteResource(q, ctx, k.site_id, to, STORAGE_TYPES);
-        await q.query(`UPDATE svh_operations SET status='FINISHED', finished_at=now(), weight_kg=$2, packages=$3, condition=$4, condition_note=$5, to_resource_id=$6 WHERE id=$1`,
-          [op.id, b.weightKg ?? null, b.packages ?? null, b.condition, b.conditionNote, to ?? null]);
+        // Место, учитываемое в м² (склад, площадка): площадь партии обязательна — из неё строится заполненность
+        const toUnit = to ? (await q.one<any>('SELECT capacity_unit FROM resources WHERE id=$1', [to]))?.capacity_unit : null;
+        const area = b.areaM2 ?? (op.kind === 'MOVE' ? (k.stored_area_m2 != null ? Number(k.stored_area_m2) : null) : null);
+        if (['UNLOAD', 'MOVE'].includes(op.kind) && toUnit === 'м²' && area == null) {
+          throw bad('VALIDATION', 'Укажите занятую площадь, м²', [{ path: 'areaM2', message: 'Нужна площадь' }]);
+        }
+        await q.query(`UPDATE svh_operations SET status='FINISHED', finished_at=now(), weight_kg=$2, packages=$3, condition=$4, condition_note=$5, to_resource_id=$6, area_m2=$7 WHERE id=$1`,
+          [op.id, b.weightKg ?? null, b.packages ?? null, b.condition, b.conditionNote, to ?? null, ['UNLOAD', 'MOVE'].includes(op.kind) ? area : null]);
         if (op.kind === 'UNLOAD') {
           if (!to) throw bad('VALIDATION', 'Выберите место хранения', [{ path: 'toResourceId', message: 'Нужно место хранения' }]);
           if (b.weightKg == null || b.packages == null) throw bad('VALIDATION', 'Укажите фактический вес и количество мест');
-          await set(`placement='STORED', storage_resource_id=$2, actual_weight_kg=$3, actual_packages=$4, stored_weight_kg=$3, stored_packages=$4, stored_at=now()`, [to, b.weightKg, b.packages]);
-          await q.query(`INSERT INTO svh_movements (tenant_id, consignment_id, operation_id, kind, to_resource_id, weight_kg, packages, created_by) VALUES ($1,$2,$3,'IN',$4,$5,$6,$7)`,
-            [ctx.tenant.id, id, op.id, to, b.weightKg, b.packages, ctx.userId]);
+          await set(`placement='STORED', storage_resource_id=$2, actual_weight_kg=$3, actual_packages=$4, stored_weight_kg=$3, stored_packages=$4, stored_at=now(), stored_area_m2=$5`, [to, b.weightKg, b.packages, area]);
+          await q.query(`INSERT INTO svh_movements (tenant_id, consignment_id, operation_id, kind, to_resource_id, weight_kg, packages, area_m2, created_by) VALUES ($1,$2,$3,'IN',$4,$5,$6,$7,$8)`,
+            [ctx.tenant.id, id, op.id, to, b.weightKg, b.packages, area, ctx.userId]);
           // Расхождения фиксируются инцидентом; исходные данные документов не исправляются (SVH-03)
           if (k.packages != null && b.packages !== k.packages) await incident('QUANTITY_MISMATCH', `Мест по факту ${b.packages}, по документам ${k.packages}`);
           if (k.declared_weight_kg != null && Math.abs(b.weightKg - Number(k.declared_weight_kg)) > Number(k.declared_weight_kg) * 0.005) {
@@ -576,9 +583,9 @@ svhRoutes.post('/consignments/:id/:cmd', async (c) => {
           }
         } else if (op.kind === 'MOVE') {
           if (!to) throw bad('VALIDATION', 'Укажите, куда перемещён груз');
-          await set('storage_resource_id=$2', [to]);
-          await q.query(`INSERT INTO svh_movements (tenant_id, consignment_id, operation_id, kind, from_resource_id, to_resource_id, weight_kg, packages, created_by) VALUES ($1,$2,$3,'MOVE',$4,$5,$6,$7,$8)`,
-            [ctx.tenant.id, id, op.id, k.storage_resource_id, to, k.stored_weight_kg, k.stored_packages, ctx.userId]);
+          await set('storage_resource_id=$2, stored_area_m2=$3', [to, area]);
+          await q.query(`INSERT INTO svh_movements (tenant_id, consignment_id, operation_id, kind, from_resource_id, to_resource_id, weight_kg, packages, area_m2, created_by) VALUES ($1,$2,$3,'MOVE',$4,$5,$6,$7,$8,$9)`,
+            [ctx.tenant.id, id, op.id, k.storage_resource_id, to, k.stored_weight_kg, k.stored_packages, area, ctx.userId]);
         }
         if (b.condition === 'DAMAGED') await incident('DAMAGE', `Повреждение при операции: ${b.conditionNote}`);
         break;

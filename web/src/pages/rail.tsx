@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { RailOccupancyLive } from './occupancy';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardList, Download, FileSignature, History, ListChecks, MoveRight, Plus, Scale,
   Search, TrainFront, Truck, Undo2, X, CircleDashed, Pencil,
@@ -111,6 +112,7 @@ export function RailOverviewPage() {
             <Metric label="Инциденты" value={k.incidents} tone={k.incidents ? 'err' : undefined} foot="Нет соглашения или клиента" />
             <Metric label="Соглашения истекают" value={k.agreementsExpiring} tone={k.agreementsExpiring ? 'warn' : undefined} foot="В ближайшие 30 дней" to={`${base}/rail/agreements`} />
           </section>
+          <RailOccupancyLive tenantId={tenantId} filter={filter} base={base} />
           <div className="card">
             <div className="card-head"><div><div className="card-title">Пути{current && sites.length > 1 ? '' : ''}</div><div className="card-sub">Ёмкость — условная, в единицах ресурса. Брони показаны отдельно и не равны физической занятости.</div></div></div>
             {q.data.tracks.length === 0 ? <EmptyState title="Пути не внесены" action={<Link to={`${base}/settings/sites`} className="btn btn-sm btn-secondary">Добавить пути</Link>} /> : (

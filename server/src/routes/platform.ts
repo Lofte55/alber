@@ -8,6 +8,7 @@ import {
 } from '../services.ts';
 import { newToken, sha256 } from '../lib.ts';
 import { config } from '../config.ts';
+import { buildAnalytics } from '../analytics.ts';
 
 /**
  * Админка платформы (ТЗ §3): предприятия, пользователи, доступы, безопасность учёток, журнал платформы.
@@ -158,6 +159,19 @@ platformRoutes.get('/tenants/:id', async (c) => {
       sites: msites.filter((s) => s.membership_id === m.id).map(({ id, name }) => ({ id, name })),
     })),
   });
+});
+
+/** Занятость предприятия для админки: только агрегаты (схемы и заполненность), без грузовых документов. */
+platformRoutes.get('/tenants/:id/analytics', async (c) => {
+  const id = pid(c);
+  const db = c.get('db');
+  await tenantOr404(db, id);
+  const sites = (await db.query<{ id: string }>('SELECT id FROM sites WHERE tenant_id=$1', [id])).map((s) => s.id);
+  const a = await buildAnalytics(db, id, sites, { rail: true, svh: true, places: true }, 14);
+  // Номера вагонов и клиенты — данные предприятия: в админке остаются только состояния мест
+  if (a.rail) for (const t of [...a.rail.tracks, { wagons: a.rail.unplaced }]) t.wagons = t.wagons.map((w: any) => ({ state: w.state, daysOnSite: w.daysOnSite }));
+  if (a.places) for (const r of a.places.resources) r.days = r.days.map((d: any) => d && { status: d.status, share: d.share });
+  return c.json(a);
 });
 
 platformRoutes.put('/tenants/:id', async (c) => {
