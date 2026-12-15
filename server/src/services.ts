@@ -5,6 +5,16 @@ import { config } from './config.ts';
 
 export const INVITE_TTL_DAYS = 7;
 
+/**
+ * Следующий номер документа предприятия (З-00001, Т-00001, П-00001). Вызывать внутри транзакции:
+ * advisory-блокировка на пару (предприятие, таблица) не даёт двум параллельным запросам получить один номер.
+ */
+export async function nextNumber(q: Q, tenantId: string, table: 'rail_requests' | 'svh_arrivals' | 'svh_consignments', prefix: string) {
+  await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${tenantId}:${table}`]);
+  const r = await q.one<{ n: number }>(`SELECT count(*)::int + 1 AS n FROM ${table} WHERE tenant_id=$1`, [tenantId]);
+  return `${prefix}-${String(r!.n).padStart(5, '0')}`;
+}
+
 export async function audit(
   q: Q,
   e: { tenantId?: string | null; actor?: string | null; action: string; entityType?: string; entityId?: string; changes?: unknown; reason?: string; outcome?: 'OK' | 'DENIED'; reqId?: string; ip?: string },

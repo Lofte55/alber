@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Env, C } from '../app.ts';
 import type { Q } from '../db.ts';
 import { AppError, bad, conflict, notFound, forbidden } from '../lib.ts';
-import { audit, notify, requirePerm, requireSite, type MemberCtx } from '../services.ts';
+import { audit, notify, requirePerm, requireSite, nextNumber, type MemberCtx } from '../services.ts';
 import type { Permission } from '../rbac.ts';
 
 /**
@@ -32,10 +32,6 @@ async function svhSite(c: C, q: Q, siteId: string) {
   const s = await q.one<any>('SELECT id, modules FROM sites WHERE tenant_id=$1 AND id=$2', [ctx.tenant.id, siteId]);
   if (!s) throw notFound('Объект не найден');
   if (!s.modules.includes('SVH')) throw bad('MODULE_DISABLED', 'На объекте не подключён модуль СВХ');
-}
-async function nextNumber(q: Q, tenantId: string, table: string, prefix: string) {
-  const r = await q.one<any>(`SELECT count(*)::int + 1 AS n FROM ${table} WHERE tenant_id=$1`, [tenantId]);
-  return `${prefix}-${String(r.n).padStart(5, '0')}`;
 }
 async function siteResource(q: Q, ctx: MemberCtx, siteId: string, id: string, types: string[]) {
   const r = await q.one<any>('SELECT id, type FROM resources WHERE tenant_id=$1 AND site_id=$2 AND id=$3 AND is_active', [ctx.tenant.id, siteId, id]);

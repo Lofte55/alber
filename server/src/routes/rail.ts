@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Env, C } from '../app.ts';
 import type { Q } from '../db.ts';
 import { AppError, bad, conflict, forbidden, notFound } from '../lib.ts';
-import { audit, requirePerm, requireSite, type MemberCtx } from '../services.ts';
+import { audit, requirePerm, requireSite, nextNumber, type MemberCtx } from '../services.ts';
 
 /**
  * Этап B — железнодорожный тупик (Регламент §3). Система фиксирует факты и их источник;
@@ -244,12 +244,12 @@ railRoutes.post('/requests', async (c) => {
   const numbers = [...new Set(b.wagonNumbers.map(normWagon).filter(Boolean))];
   if (!numbers.length && !b.expectedCount) throw bad('VALIDATION', 'Укажите номера вагонов или ожидаемое количество', [{ path: 'expectedCount', message: 'Нужно количество или номера' }]);
   const res = await db.tx(async (q) => {
-    const n = await q.one<any>('SELECT count(*)::int + 1 AS n FROM rail_requests WHERE tenant_id=$1', [ctx.tenant.id]);
+    const number = await nextNumber(q, ctx.tenant.id, 'rail_requests', 'З');
     const agreement = b.type === 'SUPPLY' ? await activeAgreement(q, ctx.tenant.id, b.clientId, b.siteId, b.desiredOn ?? (await tenantToday(q, ctx.tenant.id))) : null;
     const r = await q.one<any>(
       `INSERT INTO rail_requests (tenant_id, site_id, number, type, client_id, agreement_id, station, expected_count, wagon_numbers, desired_on, source, responsible_user_id, note, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id, number`,
-      [ctx.tenant.id, b.siteId, `З-${String(n.n).padStart(5, '0')}`, b.type, b.clientId, agreement?.id ?? null, b.station ?? site.station, b.expectedCount ?? (numbers.length || null),
+      [ctx.tenant.id, b.siteId, number, b.type, b.clientId, agreement?.id ?? null, b.station ?? site.station, b.expectedCount ?? (numbers.length || null),
         numbers, b.desiredOn, b.source, b.responsibleUserId ?? null, b.note, ctx.userId],
     );
     await log(c, q, { action: 'rail_request.created', entityType: 'rail_request', entityId: r.id, changes: { ...b, wagonNumbers: numbers } });
@@ -737,7 +737,7 @@ railRoutes.get('/journal.csv', async (c) => {
   const rows = await db.query<any>(
     `SELECT w.number, t.code AS track, cl.legal_name AS client, v.status,
             to_char(v.supplied_on,'DD.MM.YYYY') AS supplied, to_char(v.removed_on,'DD.MM.YYYY') AS removed, v.supplied_precision, v.removed_precision,
-            CASE WHEN v.supplied_on=$3::date THEN 'Подан' WHEN v.removed_on=$3::date THEN 'Убран'
+            CASE WHEN v.supplied_on=$3::date AND v.removed_on=$3::date THEN 'Подан и убран' WHEN v.supplied_on=$3::date THEN 'Подан' WHEN v.removed_on=$3::date THEN 'Убран'
                  WHEN EXISTS (SELECT 1 FROM rail_events e WHERE e.visit_id=v.id AND e.type='TRACK_CHANGED' AND e.occurred_on=$3::date) THEN 'Перемещён' ELSE 'Остаётся' END AS mark,
             (SELECT e.source FROM rail_events e WHERE e.visit_id=v.id ORDER BY e.occurred_on DESC, e.created_at DESC LIMIT 1) AS source
        FROM wagon_visits v JOIN wagons w ON w.id=v.wagon_id LEFT JOIN resources t ON t.id=v.track_id LEFT JOIN clients cl ON cl.id=v.client_id
@@ -750,8 +750,10 @@ railRoutes.get('/journal.csv', async (c) => {
     return `"${s.replace(/"/g, '""')}"`;
   };
   const src: Record<string, string> = { MANUAL: 'Вручную', STATION: 'Станция', INFERRED_FROM_SNAPSHOT: 'По переписи (предположение)', REQUEST: 'Заявка' };
-  const lines = [['Вагон', 'Путь', 'Клиент', 'Отметка', 'Подан', 'Убран', 'Точность', 'Источник'].map(safe).join(';'),
-    ...rows.map((r) => [r.number, r.track, r.client, r.mark, r.supplied, r.removed, (r.supplied_precision === 'DATE_ONLY' || r.removed_precision === 'DATE_ONLY') ? 'только дата' : 'точное время', src[r.source] ?? r.source].map(safe).join(';'))];
+  // Точность — отдельно для подачи и уборки: «только дата» по одному факту не портит другой
+  const prec = (p: string | null, has: boolean) => (!has ? '' : p === 'EXACT' ? 'точное время' : 'только дата');
+  const lines = [['Вагон', 'Путь', 'Клиент', 'Отметка', 'Подан', 'Точность подачи', 'Убран', 'Точность уборки', 'Источник'].map(safe).join(';'),
+    ...rows.map((r) => [r.number, r.track, r.client, r.mark, r.supplied, prec(r.supplied_precision, !!r.supplied), r.removed, prec(r.removed_precision, !!r.removed), src[r.source] ?? r.source].map(safe).join(';'))];
   await audit(db, { tenantId: ctx.tenant.id, actor: ctx.userId, action: 'rail_journal.exported', entityType: 'site', entityId: siteId, changes: { on } });
   return new Response('﻿' + lines.join('\r\n'), {
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="raznoska-${on}.csv"`, 'Cache-Control': 'no-store' },

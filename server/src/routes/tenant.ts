@@ -466,6 +466,33 @@ tenantRoutes.post('/members/:id/revoke', async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Сброс MFA сотрудника (потерян телефон). Только с причиной; владельца сбрасывает только владелец;
+ * себе — нельзя. Все сессии сотрудника завершаются, при следующем входе он настраивает MFA заново.
+ */
+tenantRoutes.post('/members/:id/reset-mfa', async (c) => {
+  const ctx = c.get('ctx');
+  requirePerm(ctx, 'member.manage');
+  const id = uuid.parse(c.req.param('id'));
+  const b = z.object({ reason: z.string().trim().min(3, 'Укажите причину').max(500) }).parse(await c.req.json());
+  const db = c.get('db');
+  const target = await db.one<any>(
+    `SELECT m.id, m.user_id, bool_or(r.key='owner') AS is_owner, (u.mfa_enabled_at IS NOT NULL) AS mfa FROM memberships m JOIN users u ON u.id=m.user_id
+       LEFT JOIN membership_roles mr ON mr.membership_id=m.id LEFT JOIN roles r ON r.id=mr.role_id
+      WHERE m.tenant_id=$1 AND m.id=$2 AND m.status='ACTIVE' GROUP BY m.id, u.mfa_enabled_at`,
+    [ctx.tenant.id, id]);
+  if (!target) throw notFound();
+  if (target.user_id === ctx.userId) throw forbidden('Свою MFA так сбросить нельзя — попросите другого администратора');
+  if (target.is_owner && !ctx.isOwner) throw forbidden('MFA владельца сбрасывает только владелец');
+  if (!target.mfa) throw bad('MFA_NOT_ENABLED', 'У сотрудника MFA не включена');
+  await db.tx(async (q) => {
+    await q.query('UPDATE users SET mfa_secret=NULL, mfa_enabled_at=NULL, updated_at=now() WHERE id=$1', [target.user_id]);
+    await q.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [target.user_id]);
+    await audit(q, { tenantId: ctx.tenant.id, actor: ctx.userId, action: 'member.mfa_reset', entityType: 'membership', entityId: id, reason: b.reason, reqId: c.get('reqId') });
+  });
+  return c.json({ ok: true });
+});
+
 // ── Клиенты и брокеры ──
 const clientSchema = z.object({
   partyType: z.enum(['LEGAL', 'INDIVIDUAL', 'SOLE_PROPRIETOR']), country: z.string().trim().length(2).default('KZ'),

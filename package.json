@@ -16,7 +16,8 @@
     "build": "vite build --config web/vite.config.ts && node scripts/assemble.mjs && npm run build:api",
     "start": "NODE_ENV=production tsx server/src/index.ts",
     "build:api": "esbuild server/src/runtime.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=server-dist/runtime.mjs",
-    "build:landing": "cd landing && python3 build.py && python3 verify.py"
+    "build:landing": "cd landing && python3 build.py && python3 verify.py",
+    "docs": "node --import tsx scripts/gen-docs.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

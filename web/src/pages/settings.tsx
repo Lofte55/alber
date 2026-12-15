@@ -288,6 +288,11 @@ export function TeamPage() {
   const [inviteOpen, setInviteOpen] = useState(sp.get('invite') === '1');
   const [access, setAccess] = useState<any | null>(null);
   const [revoke, setRevoke] = useState<any | null>(null);
+  const [mfaReset, setMfaReset] = useState<any | null>(null);
+  const mfaResetM = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api(`/t/${tenantId}/members/${id}/reset-mfa`, { body: { reason } }),
+    onSuccess: () => { inv('members', tenantId); setMfaReset(null); toast('MFA сброшена: сотрудник настроит её заново при входе'); },
+  });
   const roleName = (id: string) => roles.data?.items.find((r) => r.id === id)?.name ?? '…';
   const resend = useMutation({ mutationFn: (id: string) => api(`/t/${tenantId}/invitations/${id}/resend`, { body: {} }), onSuccess: () => { inv('invitations', tenantId); toast('Приглашение отправлено повторно'); }, onError: (e) => toast((e as ApiError).message, 'err') });
   const cancelInv = useMutation({ mutationFn: (id: string) => api(`/t/${tenantId}/invitations/${id}/revoke`, { body: {} }), onSuccess: () => { inv('invitations', tenantId); toast('Приглашение отозвано'); }, onError: (e) => toast((e as ApiError).message, 'err') });
@@ -318,6 +323,7 @@ export function TeamPage() {
                     {can('member.manage') && !m.isMe && (
                       <div className="row gap-4" style={{ justifyContent: 'flex-end' }}>
                         <Button size="sm" variant="ghost" icon={<ShieldCheck />} onClick={() => setAccess(m)}>Права</Button>
+                        {m.mfa_enabled && <Button size="sm" variant="ghost" onClick={() => setMfaReset(m)}>Сбросить MFA</Button>}
                         <Button size="sm" variant="ghost" icon={<Ban />} onClick={() => setRevoke(m)} aria-label={`Отозвать доступ ${m.name}`} />
                       </div>
                     )}
@@ -364,6 +370,9 @@ export function TeamPage() {
       )}
       {inviteOpen && <AccessDrawer mode="invite" roles={roles.data?.items ?? []} onClose={() => { setInviteOpen(false); if (sp.get('invite')) setSp({}); }} />}
       {access && <AccessDrawer mode="edit" member={access} roles={roles.data?.items ?? []} onClose={() => setAccess(null)} />}
+      <ConfirmDialog open={!!mfaReset} title={`Сбросить MFA: ${mfaReset?.name ?? ''}`} text="Например, сотрудник потерял телефон. Все его сессии будут завершены; при следующем входе он настроит приложение-аутентификатор заново. Действие попадёт в журнал."
+        reasonLabel="Причина" confirmLabel="Сбросить MFA" loading={mfaResetM.isPending} error={(mfaResetM.error as ApiError)?.message}
+        onClose={() => { setMfaReset(null); mfaResetM.reset(); }} onConfirm={(reason) => mfaResetM.mutate({ id: mfaReset.id, reason })} />
       <ConfirmDialog open={!!revoke} title={`Отозвать доступ: ${revoke?.name ?? ''}`} text="Сотрудник сразу потеряет доступ к предприятию. История его действий сохранится."
         reasonLabel="Причина" confirmLabel="Отозвать доступ" loading={revokeM.isPending} error={(revokeM.error as ApiError)?.message}
         onClose={() => { setRevoke(null); revokeM.reset(); }} onConfirm={(reason) => revokeM.mutate({ id: revoke.id, reason })} />

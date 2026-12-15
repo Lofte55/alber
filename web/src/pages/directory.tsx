@@ -345,7 +345,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   'legal_entity.created': 'Добавлено юрлицо', 'legal_entity.updated': 'Изменено юрлицо',
   'site.created': 'Добавлен объект', 'site.updated': 'Изменён объект', 'resource.created': 'Добавлен ресурс', 'resource.updated': 'Изменён ресурс',
   'invitation.created': 'Отправлено приглашение', 'invitation.resent': 'Приглашение отправлено повторно', 'invitation.revoked': 'Приглашение отозвано', 'invitation.accepted': 'Приглашение принято', 'invitation.denied': 'Отклонена попытка приглашения',
-  'member.access_changed': 'Изменены права сотрудника', 'member.access_denied': 'Отклонена попытка изменить права', 'member.revoked': 'Отозван доступ сотрудника',
+  'member.access_changed': 'Изменены права сотрудника', 'member.mfa_reset': 'Сброшена MFA сотрудника', 'member.access_denied': 'Отклонена попытка изменить права', 'member.revoked': 'Отозван доступ сотрудника',
   'client.created': 'Добавлен клиент', 'client.updated': 'Изменён клиент', 'broker.created': 'Добавлен брокер', 'broker.updated': 'Изменён брокер',
   'document.uploaded': 'Загружен документ', 'document.link_issued': 'Выдана ссылка на документ',
   'platform.tenant_created': 'Предприятие подключено платформой', 'platform.tenant_suspended': 'Предприятие приостановлено', 'platform.tenant_activated': 'Предприятие активировано',

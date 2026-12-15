@@ -1,0 +1,162 @@
+# API ALBER
+
+> Сгенерировано `npm run docs` из кода — не редактировать вручную.
+
+Все изменяющие запросы требуют заголовок `x-svh-csrf: 1` и сессионную cookie `svh_sid`. Ошибки: `{ code, message, details }`.
+Команды вида `/:id/:cmd` перечислены в колонке «Права/команды» по коду обработчика. Несколько прав через запятую или «/» — достаточно любого.
+«—» в маршрутах `/api/t/:tenantId` — нужен только активный доступ к предприятию (сессия + членство); в `/api/auth` — публичный или по сессии; в `/api/platform` — админ платформы с MFA.
+
+## Вход, MFA, пароль, приглашения, заявка на подключение
+
+Файл: `server/src/routes/auth.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| POST | `/api/auth/login` | — |
+| POST | `/api/auth/logout` | — |
+| GET | `/api/auth/me` | — |
+| POST | `/api/auth/workspaces/:tenantId/touch` | — |
+| POST | `/api/auth/mfa/setup` | — |
+| POST | `/api/auth/mfa/enable` | — |
+| POST | `/api/auth/mfa/verify` | — |
+| POST | `/api/auth/forgot` | — |
+| POST | `/api/auth/reset` | — |
+| POST | `/api/auth/change-password` | — |
+| POST | `/api/auth/sessions/revoke-others` | — |
+| GET | `/api/auth/invitations/:token` | — |
+| POST | `/api/auth/invitations/:token/accept` | — |
+| POST | `/api/auth/connect-requests` | — |
+
+## Администратор платформы (нужна MFA)
+
+Файл: `server/src/routes/platform.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/platform/connect-requests` | — |
+| POST | `/api/platform/connect-requests/:id/approve` | — |
+| POST | `/api/platform/connect-requests/:id/reject` | — |
+| GET | `/api/platform/tenants` | — |
+| POST | `/api/platform/tenants/:id/status` | — |
+| POST | `/api/platform/tenants/:id/owner-invitation` | — |
+
+## Рабочее пространство: контекст, сводка, организация, объекты, ресурсы, команда, клиенты, журнал
+
+Файл: `server/src/routes/tenant.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/context` | — |
+| GET | `/api/t/:tenantId/dashboard` | — |
+| PUT | `/api/t/:tenantId/organization` | tenant.manage |
+| POST | `/api/t/:tenantId/onboarding` | tenant.manage |
+| GET | `/api/t/:tenantId/legal-entities` | — |
+| POST | `/api/t/:tenantId/legal-entities` | legal.manage |
+| PUT | `/api/t/:tenantId/legal-entities/:id` | legal.manage |
+| GET | `/api/t/:tenantId/sites` | — |
+| POST | `/api/t/:tenantId/sites` | site.manage |
+| PUT | `/api/t/:tenantId/sites/:id` | site.manage |
+| GET | `/api/t/:tenantId/resources` | — |
+| POST | `/api/t/:tenantId/resources` | resource.manage |
+| PUT | `/api/t/:tenantId/resources/:id` | resource.manage |
+| GET | `/api/t/:tenantId/roles` | member.invite, member.manage, tenant.manage |
+| GET | `/api/t/:tenantId/members` | member.invite, member.manage, tenant.manage |
+| GET | `/api/t/:tenantId/invitations` | member.invite, member.manage, tenant.manage |
+| POST | `/api/t/:tenantId/invitations` | member.invite |
+| POST | `/api/t/:tenantId/invitations/:id/resend` | member.invite |
+| POST | `/api/t/:tenantId/invitations/:id/revoke` | member.invite, member.manage |
+| PUT | `/api/t/:tenantId/members/:id/access` | member.manage |
+| POST | `/api/t/:tenantId/members/:id/revoke` | member.manage |
+| POST | `/api/t/:tenantId/members/:id/reset-mfa` | member.manage |
+| GET | `/api/t/:tenantId/clients` | client.read |
+| GET | `/api/t/:tenantId/clients/:id` | client.read |
+| POST | `/api/t/:tenantId/clients` | client.manage |
+| PUT | `/api/t/:tenantId/clients/:id` | client.manage |
+| GET | `/api/t/:tenantId/brokers` | client.read, broker.manage |
+| POST | `/api/t/:tenantId/brokers` | broker.manage |
+| PUT | `/api/t/:tenantId/brokers/:id` | broker.manage |
+| GET | `/api/t/:tenantId/audit` | audit.read |
+| GET | `/api/t/:tenantId/notifications` | — |
+| POST | `/api/t/:tenantId/notifications/read` | — |
+| GET | `/api/t/:tenantId/search` | — |
+
+## Документы и файлы
+
+Файл: `server/src/routes/documents.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/documents` | document.read |
+| POST | `/api/t/:tenantId/documents` | document.upload, client.manage, svh.receive |
+| POST | `/api/t/:tenantId/documents/:id/link` | document.read |
+
+## Скачивание по подписанной ссылке
+
+Файл: `server/src/routes/files.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/files/:token` | — |
+
+## Этап B — ж/д тупик
+
+Файл: `server/src/routes/rail.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/rail/agreements` | rail.observe, contract.manage |
+| POST | `/api/t/:tenantId/rail/agreements` | rail.confirm_event, contract.manage |
+| PUT | `/api/t/:tenantId/rail/agreements/:id` | rail.confirm_event, contract.manage |
+| POST | `/api/t/:tenantId/rail/agreements/:id/:cmd` | rail.confirm_event, contract.manage<br>команды: send, sign, activate, handover, terminate |
+| GET | `/api/t/:tenantId/rail/requests` | rail.observe |
+| GET | `/api/t/:tenantId/rail/requests/:id` | rail.observe |
+| POST | `/api/t/:tenantId/rail/requests` | rail.reconcile, rail.confirm_event |
+| POST | `/api/t/:tenantId/rail/requests/:id/transition` | rail.reconcile, rail.confirm_event |
+| GET | `/api/t/:tenantId/rail/visits` | rail.observe |
+| GET | `/api/t/:tenantId/rail/visits/:id` | rail.observe |
+| POST | `/api/t/:tenantId/rail/visits` | rail.reconcile, rail.confirm_event |
+| POST | `/api/t/:tenantId/rail/visits/:id/:cmd` | rail.reconcile, rail.confirm_event<br>команды: supply, move, request-removal, remove, cancel, correct, resolve-incident |
+| GET | `/api/t/:tenantId/rail/weighings` | rail.observe |
+| POST | `/api/t/:tenantId/rail/weighings` | rail.reconcile, rail.confirm_event |
+| GET | `/api/t/:tenantId/rail/snapshots` | rail.observe |
+| POST | `/api/t/:tenantId/rail/snapshots` | rail.reconcile |
+| GET | `/api/t/:tenantId/rail/snapshots/:id` | rail.observe |
+| PUT | `/api/t/:tenantId/rail/snapshots/:id/tracks/:trackId` | rail.reconcile |
+| POST | `/api/t/:tenantId/rail/snapshots/:id/apply` | rail.reconcile, rail.confirm_event |
+| GET | `/api/t/:tenantId/rail/discrepancies` | rail.observe |
+| POST | `/api/t/:tenantId/rail/discrepancies/:id/resolve` | rail.reconcile, rail.confirm_event |
+| GET | `/api/t/:tenantId/rail/journal.csv` | rail.observe |
+| GET | `/api/t/:tenantId/rail/overview` | rail.observe |
+
+## Этап B — бронирования
+
+Файл: `server/src/routes/bookings.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/bookings` | booking.read |
+| GET | `/api/t/:tenantId/bookings/resources` | booking.read |
+| POST | `/api/t/:tenantId/bookings` | booking.create, booking.confirm |
+| POST | `/api/t/:tenantId/bookings/:id/:cmd` | команды: hold→booking.create, confirm→booking.confirm, start→booking.confirm, complete→booking.confirm, cancel→booking.create, extend→booking.confirm |
+
+## Этап C — СВХ
+
+Файл: `server/src/routes/svh.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| POST | `/api/t/:tenantId/svh/arrivals` | svh.receive |
+| GET | `/api/t/:tenantId/svh/arrivals` | svh.read |
+| GET | `/api/t/:tenantId/svh/arrivals/:id` | svh.read |
+| POST | `/api/t/:tenantId/svh/arrivals/:id/:cmd` | команды: enter-zone→svh.receive, set-gate→svh.receive, photos-sent→svh.receive, confirm-registration→svh.customs.record, reseal-seal→svh.handling.execute, reseal-photo-sent→svh.handling.execute, reseal-registered→svh.customs.record, docs-to-driver→svh.receive, leave→svh.receive |
+| GET | `/api/t/:tenantId/svh/gates` | svh.read |
+| GET | `/api/t/:tenantId/svh/consignments` | svh.read |
+| GET | `/api/t/:tenantId/svh/overview` | svh.read |
+| GET | `/api/t/:tenantId/svh/consignments/:id` | svh.read |
+| POST | `/api/t/:tenantId/svh/consignments/:id/:cmd` | команды: notify-client→svh.receive, set-missing-docs→svh.receive/svh.customs.record, check→svh.receive/svh.customs.record, safe-package→svh.customs.record, documents-checked→svh.customs.record, keden-record→svh.customs.record, transit-close→svh.customs.record, declaration→svh.customs.record/svh.receive, customs-request→svh.customs.record, customs-decision→svh.customs.verify, operation-start→svh.handling.execute, operation-finish→svh.handling.execute, dt-check→svh.customs.record/svh.release.verify, keden-release-mark→svh.release.verify, finance-check→payment.confirm, recipient→svh.release.verify/svh.issue, issue→svh.issue, incident→svh.receive/svh.handling.execute/svh.customs.record |
+| POST | `/api/t/:tenantId/svh/incidents/:id/resolve` | svh.release.verify, svh.customs.verify |
+| GET | `/api/t/:tenantId/svh/members` | svh.read |
+
+Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
+
+Всего маршрутов: 97.
