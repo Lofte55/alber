@@ -1,0 +1,10 @@
+node_modules
+server/.data
+web/dist
+dist
+server-dist
+.env
+.env*.local
+.vercel
+.DS_Store
+landing/ALBER-site/

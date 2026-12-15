@@ -1,0 +1,51 @@
+{
+  "name": "svh-platform",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c gray,blue \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "tsx watch --clear-screen=false server/src/index.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "seed": "tsx server/src/seed.ts",
+    "test": "node --import tsx --test server/test/*.test.ts",
+    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "build": "vite build --config web/vite.config.ts && node scripts/assemble.mjs && npm run build:api",
+    "start": "NODE_ENV=production tsx server/src/index.ts",
+    "build:api": "esbuild server/src/runtime.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=server-dist/runtime.mjs",
+    "build:landing": "cd landing && python3 build.py && python3 verify.py"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fontsource/noto-sans": "^5.3.1",
+    "@hono/node-server": "^2.1.12",
+    "@tanstack/react-query": "^5.108.7",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^4.0.1",
+    "hono": "^5.0.3",
+    "lucide-react": "^1.91.0",
+    "otpauth": "^9.6.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  }
+}

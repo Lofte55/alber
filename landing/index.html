@@ -1,0 +1,125 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Управление СВХ и железнодорожным тупиком в Казахстане — ALBER</title><meta name="description" content="Учёт грузовых партий, размещение на СВХ, бронирование путей и контроль оплат. Попробуйте сценарий приёмки и выдачи груза в демо ALBER.">
+<meta property="og:site_name" content="ALBER"><meta property="og:locale" content="ru_KZ">
+<meta property="og:title" content="Управление СВХ и железнодорожным тупиком в Казахстане — ALBER"><meta property="og:description" content="Учёт грузовых партий, размещение на СВХ, бронирование путей и контроль оплат. Попробуйте сценарий приёмки и выдачи груза в демо ALBER.">
+<meta property="og:type" content="website"><link rel="icon" href="favicon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "inLanguage": "ru", "name": "Управление СВХ и железнодорожным тупиком в Казахстане — ALBER", "description": "Учёт грузовых партий, размещение на СВХ, бронирование путей и контроль оплат. Попробуйте сценарий приёмки и выдачи груза в демо ALBER."}</script>
+<link rel="stylesheet" href="fonts/manrope.css"><link rel="stylesheet" href="style.css"></head><body id="top"><header><a class="logo" href="#top" aria-label="ALBER — главная"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 289.74 68" role="img" aria-label="ALBER"><g transform="translate(4 4) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 60 23 0H41L64 60H47L43 49H20L16 60ZM25 36H38L31.5 16Z"/></g><g transform="translate(69 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 0H16V46H45V60H0Z"/></g><g transform="translate(119 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 0H30Q51 0 51 16Q51 25 42 29Q53 32 53 43Q53 60 31 60H0ZM16 12V24H29Q35 24 35 18T29 12ZM16 35V48H30Q37 48 37 41.5T30 35Z"/></g></g><g transform="translate(177 0) scale(0.821917808219178 0.821917808219178) skewX(0)"><path fill="#ff5800" fill-rule="evenodd" d="M52,0 52,16 0,29 0,13ZM52,22 52,38 0,51 0,35ZM52,44 52,60 0,73 0,57Z"/></g><g transform="translate(224.73972602739727 0) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 0H30Q54 0 54 21Q54 34 42 39L57 60H38L26 42H16V60H0ZM16 13V29H29Q38 29 38 21T29 13Z"/></g></g></g></g></svg></a><nav aria-label="Основная навигация"><a href="#features">Возможности</a><a href="#steps">Как работает</a><a href="about.html">О компании</a><a href="blog.html">Блог</a><a href="news.html">Новости</a></nav><div class="head-actions"><a class="btn login" href="/login">Войти</a><button class="demo">Открыть демо <span>↗</span></button></div><button id="menu" aria-label="Меню" aria-expanded="false">☰</button></header><main><div class="hero">
+<div class="tag"><b></b> Платформа для грузовых терминалов</div>
+<h1>Управление СВХ<br><em>и ж/д тупиком</em></h1>
+<p>Планируйте подачу вагонов, размещайте грузы и следите<br class="wide"> за оплатами в одном кабинете предприятия.</p>
+<div class="buttons"><button class="demo">Попробовать демо <span>→</span></button><a class="btn" href="#steps">Как это работает <span>↓</span></a></div>
+</div>
+<div id="scene" aria-hidden="true"></div>
+<section id="features"><h2>Что происходит <em>на терминале</em></h2><div class="grid">
+<article><div class="sample"><strong>Путь № 3</strong><div class="bars"></div>Занято <output>8</output> из 12 мест</div><h3>Загрузка путей</h3>Сверяйте свободные места с бронями и ожидаемыми подачами, прежде чем принять следующий состав.</article>
+<article><div class="sample"><strong>Вагон 52804163</strong><label>Партия 01 <b>А-12</b></label><label>Партия 02 <b>Б-08</b></label></div><h3>Учёт по партиям</h3>Разделяйте груз одного вагона между клиентами. У каждой партии свои документы и место хранения.</article>
+<article><div class="sample"><strong>Счёт № 184</strong><label>Начислено <b>120 000 ₸</b></label><label>К оплате <b>30 000 ₸</b></label></div><h3>Расчёты с клиентами</h3>Собирайте услуги по договору, учитывайте частичные оплаты и проверяйте основания начислений.</article></div></section>
+<section id="steps"><h2>От прибытия <em>до выдачи</em></h2><div class="split"><div id="list"></div><div class="panel"><div id="card"></div><button class="demo">Пройти сценарий <span>→</span></button></div></div></section>
+<section id="roles">
+<h2>Один терминал, <em>разные задачи</em></h2>
+<p>В вагоне две партии для разных клиентов. Вот как команда работает с первой из них.</p>
+<div class="grid">
+<article>
+<svg viewBox="0 0 260 144" aria-hidden="true">
+<path d="M23 119h214M37 118V52l73-32 73 32v65" fill="white"/>
+<path d="M29 49l81-36 81 36M52 119V61h116v58M52 72h116M52 83h116"/>
+<path d="M52 92h116v26H52z" fill="#27272a"/>
+<path d="M92 43h36" stroke="#ff5a00" stroke-width="6"/>
+<g class="cargo"><rect x="137" y="74" width="58" height="35" rx="3" fill="#ff5a00"/>
+<path d="M158 74v15l8-4 8 4V74" fill="white"/><path d="M131 110h70v8h-70z" fill="white"/><path d="M144 114h6m31 0h6"/></g>
+<g class="pin"><path d="M200 29a15 15 0 1 1 30 0q0 12-15 27-15-15-15-27" fill="#ff5a00"/><circle cx="215" cy="29" r="5" fill="white"/></g>
+</svg>
+<h3>Оператор</h3>
+<p>Принимает 14 палет и назначает им место А-12. Перед выдачей сверяет документы именно этой партии. Вторая остаётся на складе.</p>
+<details><summary>Что видно по партии</summary><dl><dt>Вагон</dt><dd>52804163</dd><dt>Партия 01</dt><dd>14 палет · А-12</dd><dt>Партия 02</dt><dd>На хранении · Б-08</dd></dl></details>
+</article>
+<article>
+<svg viewBox="0 0 260 144" aria-hidden="true">
+<path d="M32 119h196"/>
+<g transform="rotate(-10 119 110)"><rect x="73" y="26" width="86" height="87" rx="5" fill="#dddde1"/></g>
+<path d="M88 119V24q0-7 7-7h65l19 19v83z" fill="white"/>
+<path d="M160 17v19h19" fill="#ff5a00"/>
+<path d="M103 37h25" stroke-width="6" stroke="#ff5a00"/>
+<path class="entry" d="M103 55h29m15 0h16M103 67h29m15 0h16M103 79h29m15 0h16"/>
+<path d="M103 94h59m-59 10h24"/>
+<g class="stamp"><circle cx="178" cy="96" r="24" fill="#ff5a00"/><path d="M167 96l8 8 14-16" stroke="white" stroke-width="5"/></g>
+</svg>
+<h3>Бухгалтер</h3>
+<p>Собирает услуги по договору первого клиента и сверяет их со счётом. После частичной оплаты сразу видит, сколько осталось получить.</p>
+<details><summary>Как рассчитан остаток</summary><dl><dt>Счёт № 184</dt><dd>120 000 ₸</dd><dt>Поступило</dt><dd>90 000 ₸</dd><dt>Остаток</dt><dd>30 000 ₸</dd></dl></details>
+</article>
+<article>
+<svg viewBox="0 0 260 144" aria-hidden="true">
+<path d="M23 119h214"/>
+<rect x="45" y="28" width="151" height="91" rx="7" fill="white"/>
+<path d="M45 47h150M57 38h1m6 0h1m6 0h1M62 104h103"/>
+<g fill="#dedee2"><path d="M66 104V83h16v21z"/><path d="M92 104V69h16v35z"/><path d="M118 104V77h16v27z"/></g>
+<path class="trend" d="M69 73l29-14 27 9 25-12" stroke="#ff5a00" stroke-width="4"/>
+<rect x="157" y="51" width="49" height="76" rx="8" fill="#27272a"/><rect x="161" y="56" width="41" height="65" rx="5" fill="white"/>
+<path d="M176 114h11"/><circle cx="181" cy="85" r="13" stroke="#ececee" stroke-width="7"/>
+<circle class="meter" cx="181" cy="85" r="13" stroke="#ff5a00" stroke-width="7" transform="rotate(-90 181 85)"/>
+</svg>
+<h3>Руководитель</h3>
+<p>С телефона проверяет, можно ли принять следующий вагон. Видит свободные места, какие партии ждут выдачи и по каким счетам ещё нет полной оплаты.</p>
+<details><summary>Что требует внимания</summary><dl><dt>Путь № 3</dt><dd>4 места свободны</dd><dt>Партия 01</dt><dd>Ждёт выдачи</dd><dt>Счёт № 184</dt><dd>Оплачен частично</dd></dl></details>
+</article>
+</div></section>
+
+<section id="benefits">
+<h2>Что меняется <em>для команды</em></h2>
+<div class="perks">
+<article><h3>Меньше повторного ввода</h3><p>Оператор указывает номер вагона один раз. При распределении груза по клиентам каждая партия сохраняет связь с этим вагоном.</p></article>
+<article><h3>Свободные места видны заранее</h3><p>На пути свободны четыре места, но два уже забронированы. До согласования подачи диспетчер видит, что сейчас может принять ещё два вагона.</p></article>
+<article><h3>Понятно, что задерживает выдачу</h3><p>Если нет подтверждения инспектора, оператор видит причину блокировки. Следующая смена знает, какой документ нужно получить.</p></article>
+<article><h3>Проще объяснить сумму счёта</h3><p>Бухгалтер сверяет услуги с договором и видит частичные оплаты. На вопрос клиента об остатке можно ответить по записям одной партии.</p></article>
+</div></section>
+
+<section class="reading"><h2>Практика <em>терминала</em></h2><div class="tiles"><a class="tile" href="uchet-gruzovyh-partiy.html"><div class="illustration"><svg viewBox="0 0 260 144" aria-hidden="true">
+<path d="M23 119h214M37 118V52l73-32 73 32v65" fill="white"/>
+<path d="M29 49l81-36 81 36M52 119V61h116v58M52 72h116M52 83h116"/>
+<path d="M52 92h116v26H52z" fill="#27272a"/>
+<path d="M92 43h36" stroke="#ff5a00" stroke-width="6"/>
+<g class="cargo"><rect x="137" y="74" width="58" height="35" rx="3" fill="#ff5a00"/>
+<path d="M158 74v15l8-4 8 4V74" fill="white"/><path d="M131 110h70v8h-70z" fill="white"/><path d="M144 114h6m31 0h6"/></g>
+<g class="pin"><path d="M200 29a15 15 0 1 1 30 0q0 12-15 27-15-15-15-27" fill="#ff5a00"/><circle cx="215" cy="29" r="5" fill="white"/></g>
+</svg></div><div class="topic">СВХ <span>↗</span></div><h3>Один вагон, два клиента. Как вести учёт партий на СВХ</h3><p>Разбираем, какие сведения относятся к вагону, а какие — к партии, и как выдать груз одного клиента, сохранив второй на складе.</p></a><a class="tile" href="zagruzka-putey.html"><div class="illustration"><svg viewBox="0 0 260 144" aria-hidden="true">
+<path d="M23 119h214"/>
+<rect x="45" y="28" width="151" height="91" rx="7" fill="white"/>
+<path d="M45 47h150M57 38h1m6 0h1m6 0h1M62 104h103"/>
+<g fill="#dedee2"><path d="M66 104V83h16v21z"/><path d="M92 104V69h16v35z"/><path d="M118 104V77h16v27z"/></g>
+<path class="trend" d="M69 73l29-14 27 9 25-12" stroke="#ff5a00" stroke-width="4"/>
+<rect x="157" y="51" width="49" height="76" rx="8" fill="#27272a"/><rect x="161" y="56" width="41" height="65" rx="5" fill="white"/>
+<path d="M176 114h11"/><circle cx="181" cy="85" r="13" stroke="#ececee" stroke-width="7"/>
+<circle class="meter" cx="181" cy="85" r="13" stroke="#ff5a00" stroke-width="7" transform="rotate(-90 181 85)"/>
+</svg></div><div class="topic">Ж/д тупик <span>↗</span></div><h3>Сколько вагонов можно принять на тупик</h3><p>На пути четыре свободных места, но принять можно только два вагона. Показываем, как сверить занятость и брони перед подачей.</p></a><a class="tile" href="sverka-uslug.html"><div class="illustration"><svg viewBox="0 0 260 144" aria-hidden="true">
+<path d="M32 119h196"/>
+<g transform="rotate(-10 119 110)"><rect x="73" y="26" width="86" height="87" rx="5" fill="#dddde1"/></g>
+<path d="M88 119V24q0-7 7-7h65l19 19v83z" fill="white"/>
+<path d="M160 17v19h19" fill="#ff5a00"/>
+<path d="M103 37h25" stroke-width="6" stroke="#ff5a00"/>
+<path class="entry" d="M103 55h29m15 0h16M103 67h29m15 0h16M103 79h29m15 0h16"/>
+<path d="M103 94h59m-59 10h24"/>
+<g class="stamp"><circle cx="178" cy="96" r="24" fill="#ff5a00"/><path d="M167 96l8 8 14-16" stroke="white" stroke-width="5"/></g>
+</svg></div><div class="topic">Расчёты <span>↗</span></div><h3>Как сверить услуги по партии перед выставлением счёта</h3><p>Проверяем договор, записи об услугах и частичную оплату на примере счёта за хранение и обработку груза.</p></a></div><a class="more" href="blog.html">Перейти в блог →</a></section>
+<section id="faq"><h2>Частые вопросы</h2>
+<details><summary>Можно подключить только СВХ или только тупик?</summary>Да. Предприятие выбирает нужные модули. При совместной работе вагон и его партии связаны между собой.</details>
+<details><summary>Как учитывать несколько клиентов в одном вагоне?</summary>Для каждого клиента создаётся отдельная партия. Выдачу и начисления можно отслеживать независимо.</details>
+<details><summary>Как проходит проверка перед выдачей?</summary>Оператор фиксирует внешние подтверждения и прикладывает документы. Пока проверки по регламенту не пройдены, выдача заблокирована.</details>
+<details><summary>ALBER заменяет Кеден и бухгалтерскую систему?</summary>Нет. Таможенные действия, согласования с КТЖ и бухгалтерский учёт остаются во внешних системах. В ALBER фиксируются результаты и подтверждающие документы.</details></section><section class="end"><div><h2>Проведите партию<br><em>от приёмки до выдачи</em></h2>
+<p>Четыре шага на учебных данных. Без регистрации.</p><button class="demo">Открыть демо <span>↗</span></button></div>
+<div class="illustration"><svg viewBox="0 0 260 144" aria-hidden="true">
+<path d="M23 119h214M37 118V52l73-32 73 32v65" fill="white"/>
+<path d="M29 49l81-36 81 36M52 119V61h116v58M52 72h116M52 83h116"/>
+<path d="M52 92h116v26H52z" fill="#27272a"/>
+<path d="M92 43h36" stroke="#ff5a00" stroke-width="6"/>
+<g class="cargo"><rect x="137" y="74" width="58" height="35" rx="3" fill="#ff5a00"/>
+<path d="M158 74v15l8-4 8 4V74" fill="white"/><path d="M131 110h70v8h-70z" fill="white"/><path d="M144 114h6m31 0h6"/></g>
+<g class="pin"><path d="M200 29a15 15 0 1 1 30 0q0 12-15 27-15-15-15-27" fill="#ff5a00"/><circle cx="215" cy="29" r="5" fill="white"/></g>
+</svg></div></section>
+</main><footer><div><a class="logo" href="#top" aria-label="ALBER — главная"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 289.74 68" role="img" aria-label="ALBER"><g transform="translate(4 4) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 60 23 0H41L64 60H47L43 49H20L16 60ZM25 36H38L31.5 16Z"/></g><g transform="translate(69 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 0H16V46H45V60H0Z"/></g><g transform="translate(119 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 0H30Q51 0 51 16Q51 25 42 29Q53 32 53 43Q53 60 31 60H0ZM16 12V24H29Q35 24 35 18T29 12ZM16 35V48H30Q37 48 37 41.5T30 35Z"/></g></g><g transform="translate(177 0) scale(0.821917808219178 0.821917808219178) skewX(0)"><path fill="#ff5800" fill-rule="evenodd" d="M52,0 52,16 0,29 0,13ZM52,22 52,38 0,51 0,35ZM52,44 52,60 0,73 0,57Z"/></g><g transform="translate(224.73972602739727 0) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><g transform="translate(0 0) scale(1 1) skewX(0)"><path fill="#131417" fill-rule="evenodd" d="M0 0H30Q54 0 54 21Q54 34 42 39L57 60H38L26 42H16V60H0ZM16 13V29H29Q38 29 38 21T29 13Z"/></g></g></g></g></svg></a><p>Учёт грузов на СВХ и железнодорожных тупиках Казахстана</p></div>
+<div><b>Платформа</b><a href="#features">Возможности</a><a href="#benefits">Преимущества</a><a href="#steps">Как работает</a></div>
+<div><b>Команда</b><a href="#roles">Для кого</a><a href="#faq">Частые вопросы</a><button class="demo">Открыть демо ↗</button></div>
+<div><b>ALBER</b><a href="about.html">О компании</a><a href="blog.html">Блог</a><a href="news.html">Новости</a></div>
+<div class="bottom">© 2026 ALBER<a href="#top">Наверх ↑</a></div></footer><dialog aria-label="Учебный сценарий"><button id="close" aria-label="Закрыть">×</button><small>Демо · учебные данные</small><div id="task"></div><button id="next"></button></dialog>
+<script src="scene.js"></script><script src="app.js"></script></body></html>

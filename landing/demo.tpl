@@ -1,0 +1,1 @@
+<dialog aria-label="Учебный сценарий"><button id="close" aria-label="Закрыть">×</button><small>Демо · учебные данные</small><div id="task"></div><button id="next"></button></dialog>

@@ -1,0 +1,31 @@
+import path from 'node:path';
+import { z } from 'zod';
+import { openDb, type Db } from './db.ts';
+import { createApp } from './app.ts';
+import { config } from './config.ts';
+import { setAppSecret } from './lib.ts';
+import { seedIfEmpty } from './seed.ts';
+
+/**
+ * Единая инициализация: база (Postgres по DATABASE_URL или локальный PGlite), миграции, демо-данные, приложение.
+ * Ленивая — чтобы функция Vercel не падала при сборке и переиспользовала соединения между запросами.
+ */
+let ready: Promise<{ app: ReturnType<typeof createApp>; db: Db }> | null = null;
+
+export function getRuntime() {
+  if (!ready) {
+    ready = (async () => {
+      z.config(z.locales.ru());
+      setAppSecret(config.appSecret);
+      const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+      if (config.onVercel && !url) throw new Error('DATABASE_URL не задан: подключите Postgres (Neon) к проекту Vercel');
+      const db = await openDb({ url, dataDir: path.join(config.dataDir, 'pglite') });
+      await seedIfEmpty(db);
+      return { app: createApp(db), db };
+    })().catch((e) => {
+      ready = null; // следующий запрос попробует заново
+      throw e;
+    });
+  }
+  return ready;
+}
