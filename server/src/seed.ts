@@ -16,6 +16,7 @@
  *   buh@demo.test            — бухгалтер «СВХ Восток» (MFA: подтверждение оплаты перед выдачей)
  */
 import path from 'node:path';
+import { ensureFinanceDefaults, collectServices } from './finance.ts';
 import type { Db, Q } from './db.ts';
 import { hashPassword, setAppSecret, normIdent } from './lib.ts';
 import { createTenant, roleIdByKey, createInvitation, audit } from './services.ts';
@@ -269,6 +270,13 @@ export async function seed(db: Db) {
     );
     void admin;
   });
+  // Финансы: справочник, демо-прайс, демо-договор и услуги из фактов за 30 дней
+  await ensureFinanceDefaults(db, { demo: true });
+  for (const t of await db.query<{ id: string }>('SELECT id FROM tenants')) {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Almaty' }).format(new Date());
+    const from = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+    await db.tx((q) => collectServices(q, t.id, from, today, null));
+  }
 }
 
 export async function seedIfEmpty(db: Db) {

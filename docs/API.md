@@ -173,6 +173,47 @@
 | POST | `/api/t/:tenantId/svh/incidents/:id/resolve` | svh.release.verify, svh.customs.verify |
 | GET | `/api/t/:tenantId/svh/members` | svh.read |
 
+## Этап D — финансы
+
+Файл: `server/src/routes/finance.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/finance/overview` | — |
+| GET | `/api/t/:tenantId/finance/debts` | — |
+| GET | `/api/t/:tenantId/finance/services` | — |
+| PUT | `/api/t/:tenantId/finance/services/:id` | — |
+| POST | `/api/t/:tenantId/finance/tariffs` | — |
+| GET | `/api/t/:tenantId/finance/contracts` | — |
+| POST | `/api/t/:tenantId/finance/contracts` | — |
+| PUT | `/api/t/:tenantId/finance/contracts/:id` | — |
+| POST | `/api/t/:tenantId/finance/contracts/:id/:cmd` | —<br>команды: send, sign, activate, terminate |
+| GET | `/api/t/:tenantId/finance/events` | — |
+| POST | `/api/t/:tenantId/finance/events` | — |
+| POST | `/api/t/:tenantId/finance/events/:id/:cmd` | —<br>команды: confirm, not-billable, void |
+| POST | `/api/t/:tenantId/finance/collect` | — |
+| GET | `/api/t/:tenantId/finance/charges` | — |
+| POST | `/api/t/:tenantId/finance/charges/approve` | — |
+| POST | `/api/t/:tenantId/finance/charges/recalculate` | — |
+| POST | `/api/t/:tenantId/finance/charges/:id/:cmd` | —<br>команды: void, adjust |
+| GET | `/api/t/:tenantId/finance/penalties` | — |
+| POST | `/api/t/:tenantId/finance/penalties` | — |
+| POST | `/api/t/:tenantId/finance/penalties/:id/:cmd` | —<br>команды: approve, present, dispute, waive |
+| GET | `/api/t/:tenantId/finance/reconciliations` | — |
+| GET | `/api/t/:tenantId/finance/reconciliations/:id` | — |
+| POST | `/api/t/:tenantId/finance/reconciliations/run` | — |
+| POST | `/api/t/:tenantId/finance/reconciliations` | — |
+| POST | `/api/t/:tenantId/finance/reconciliations/:id/:cmd` | —<br>команды: remove-charge, close |
+| GET | `/api/t/:tenantId/finance/invoices` | — |
+| GET | `/api/t/:tenantId/finance/invoices/:id` | — |
+| POST | `/api/t/:tenantId/finance/invoices` | — |
+| POST | `/api/t/:tenantId/finance/invoices/:id/:cmd` | —<br>команды: issue, cancel |
+| GET | `/api/t/:tenantId/finance/payments` | — |
+| POST | `/api/t/:tenantId/finance/payments` | — |
+| POST | `/api/t/:tenantId/finance/payments/:id/:cmd` | —<br>команды: confirm, reverse, allocate |
+| POST | `/api/t/:tenantId/finance/allocations/:id/reverse` | — |
+| GET | `/api/t/:tenantId/finance/lookups` | — |
+
 Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
 
-Всего маршрутов: 113.
+Всего маршрутов: 147.

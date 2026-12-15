@@ -354,6 +354,15 @@ export const AUDIT_LABEL: Record<string, string> = {
   'platform.user_locked': 'Платформа заблокировала учётку', 'platform.user_unlocked': 'Платформа разблокировала учётку', 'platform.sessions_revoked': 'Платформа завершила сессии',
   'support.access_started': 'Поддержка платформы открыла просмотр', 'support.access_ended': 'Поддержка платформы закрыла просмотр',
   'auth.login': 'Вход', 'auth.login_failed': 'Неудачный вход',
+  'finance.tariff_created': 'Новая версия тарифа', 'finance.service_updated': 'Изменена услуга', 'finance.contract_created': 'Создан договор', 'finance.contract_updated': 'Изменён договор',
+  'finance.contract_send': 'Договор на подписи', 'finance.contract_sign': 'Подпись договора', 'finance.contract_activate': 'Договор введён в действие', 'finance.contract_terminate': 'Договор расторгнут',
+  'finance.event_created': 'Записана услуга', 'finance.event_confirm': 'Подтверждена услуга', 'finance.event_void': 'Аннулирована услуга', 'finance.event_not-billable': 'Услуга не к оплате',
+  'finance.collected': 'Собраны услуги из операций', 'finance.charges_approved': 'Утверждены начисления', 'finance.charges_recalculated': 'Пересчитаны начисления', 'finance.charge_void': 'Аннулировано начисление', 'finance.charge_adjust': 'Корректировка начисления',
+  'finance.penalty_proposed': 'Предложена неустойка', 'finance.penalty_approve': 'Утверждена неустойка', 'finance.penalty_present': 'Предъявлена неустойка', 'finance.penalty_dispute': 'Неустойка оспорена', 'finance.penalty_waive': 'Неустойка отменена',
+  'finance.reconciliations_run': 'Сформированы сверки', 'finance.reconciliation_created': 'Создана сверка', 'finance.reconciliation_send': 'Сверка отправлена клиенту', 'finance.reconciliation_agree': 'Клиент согласовал сверку',
+  'finance.reconciliation_dispute': 'Клиент оспорил сверку', 'finance.reconciliation_hand-over': 'Сверка передана бухгалтеру', 'finance.reconciliation_close': 'Сверка закрыта', 'finance.reconciliation_remove-charge': 'Строка исключена из сверки',
+  'finance.invoice_drafted': 'Черновик счёта', 'finance.invoice_issue': 'Зарегистрирован выставленный счёт', 'finance.invoice_cancel': 'Счёт отменён',
+  'finance.payment_registered': 'Зарегистрирован платёж', 'finance.payment_confirm': 'Платёж подтверждён', 'finance.payment_reverse': 'Сторно платежа', 'finance.payment_allocate': 'Оплата разнесена', 'finance.allocation_reversed': 'Отменено распределение оплаты',
 };
 
 export function AuditPage() {

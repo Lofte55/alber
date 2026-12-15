@@ -61,7 +61,8 @@ export async function openDb(opts: { url?: string; dataDir?: string; memory?: bo
   } else {
     const { PGlite } = await import('@electric-sql/pglite');
     if (opts.dataDir) await mkdir(opts.dataDir, { recursive: true });
-    const parsers = { 1082: (v: string) => v };
+    // bigint (20) — строкой, как у pg на проде: деньги в тиынах не теряют точность и одинаковы в тестах и в работе
+    const parsers = { 1082: (v: string) => v, 20: (v: string) => v };
     const lite = opts.memory || !opts.dataDir ? new PGlite({ parsers }) : new PGlite(opts.dataDir, { parsers });
     await lite.waitReady;
     const base = wrap(async (sql, params) => (await lite.query(sql, params as any[])).rows as any[]);

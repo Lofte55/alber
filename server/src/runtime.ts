@@ -5,6 +5,7 @@ import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { setAppSecret } from './lib.ts';
 import { seedIfEmpty } from './seed.ts';
+import { ensureFinanceDefaults } from './finance.ts';
 
 /**
  * Единая инициализация: база (Postgres по DATABASE_URL или локальный PGlite), миграции, демо-данные, приложение.
@@ -21,6 +22,8 @@ export function getRuntime() {
       if (config.onVercel && !url) throw new Error('DATABASE_URL не задан: подключите Postgres (Neon) к проекту Vercel');
       const db = await openDb({ url, dataDir: path.join(config.dataDir, 'pglite') });
       await seedIfEmpty(db);
+      // Справочник услуг для всех предприятий; демо-прайс — только предприятиям «(демо)» и только при демо-режиме
+      await ensureFinanceDefaults(db, { demo: !config.isProd || process.env.SEED_DEMO === '1' });
       return { app: createApp(db), db };
     })().catch((e) => {
       ready = null; // следующий запрос попробует заново

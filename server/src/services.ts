@@ -2,6 +2,7 @@ import type { Q } from './db.ts';
 import { ROLE_TEMPLATES, ALL_PERMISSIONS, needsMfa, type Permission } from './rbac.ts';
 import { AppError, forbidden, newToken, sha256 } from './lib.ts';
 import { config } from './config.ts';
+import { SERVICE_CATALOG } from './finance.ts';
 
 export const INVITE_TTL_DAYS = 7;
 
@@ -51,6 +52,10 @@ export async function createTenant(q: Q, t: { name: string; city?: string | null
       [tenant!.id, r.key, r.name, r.description],
     );
     for (const p of r.permissions) await q.query('INSERT INTO role_permissions (role_id, permission) VALUES ($1,$2)', [role!.id, p]);
+  }
+  for (const [i, s] of SERVICE_CATALOG.entries()) {
+    await q.query(`INSERT INTO fin_services (tenant_id, code, name, category, unit, auto_source, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [tenant!.id, s.code, s.name, s.category, s.unit, s.auto ?? null, i]);
   }
   return tenant!.id;
 }

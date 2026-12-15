@@ -12,6 +12,7 @@ import { railRoutes, railOverview } from './rail.ts';
 import { bookingRoutes } from './bookings.ts';
 import { svhRoutes, svhOverview } from './svh.ts';
 import { buildAnalytics } from '../analytics.ts';
+import { financeRoutes } from './finance.ts';
 
 export const tenantRoutes = new Hono<Env>();
 const tid = (c: C) => c.get('ctx').tenant.id;
@@ -683,6 +684,7 @@ tenantRoutes.get('/analytics', async (c) => {
 });
 
 tenantRoutes.route('/documents', documentRoutes);
+tenantRoutes.route('/finance', financeRoutes);
 tenantRoutes.route('/rail', railRoutes);
 tenantRoutes.route('/bookings', bookingRoutes);
 tenantRoutes.route('/svh', svhRoutes);

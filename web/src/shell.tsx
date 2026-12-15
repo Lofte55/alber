@@ -81,7 +81,7 @@ function useNav(): { group?: string; items: NavItem[] }[] {
       { to: '/brokers', label: t('nav.brokers'), icon: <FileText />, show: can('client.read', 'broker.manage') },
     ] },
     { group: t('nav.money'), items: [
-      { to: '/module/finance', label: t('nav.finance'), icon: <Wallet />, show: admin, pending: true },
+      { to: '/finance', label: t('nav.finance'), icon: <Wallet />, show: can('finance.read', 'contract.manage', 'tariff.manage') },
       { to: '/module/reports', label: t('nav.reports'), icon: <ChartColumn />, show: admin, pending: true },
     ] },
     { group: t('nav.admin'), items: [

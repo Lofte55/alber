@@ -20,6 +20,7 @@ svh-platform/
 │  │  ├─ services.ts         контекст членства, requirePerm/requireSite, аудит, уведомления, нумерация
 │  │  ├─ storage.ts          файлы: приватный Vercel Blob или локальный диск
 │  │  ├─ analytics.ts        визуальная занятость: пути, склады, ряды по дням, сетка мест
+│  │  ├─ finance.ts          финансы: каталог услуг, тарифы, расчёт в тиынах, сбор услуг, сверки, готовность выдачи СВХ
 │  │  ├─ seed.ts             демо-предприятия и учётки
 │  │  └─ routes/
 │  │     ├─ auth.ts          вход, MFA, пароль, приглашения, заявка на подключение
@@ -29,7 +30,8 @@ svh-platform/
 │  │     ├─ files.ts         выдача файла по ссылке
 │  │     ├─ rail.ts          тупик: соглашения, заявки, визиты, перепись, расхождения, взвешивания, CSV
 │  │     ├─ bookings.ts      брони ресурсов с проверкой ёмкости
-│  │     └─ svh.ts           СВХ: прибытия, партии, таможня, операции, выдача, инциденты
+│  │     ├─ svh.ts           СВХ: прибытия, партии, таможня, операции, выдача, инциденты
+│  │     └─ finance.ts       финансы: договоры, тарифы, журнал услуг, начисления, неустойки, сверки, счета, оплаты, долги
 │  └─ test/                  access, rail, svh, e2e (node:test, in-memory Postgres)
 ├─ web/
 │  ├─ index.html, vite.config.ts
@@ -68,6 +70,7 @@ svh-platform/
 | `/app/:t/settings/organization`, `sites`, `team`, `roles` | настройки | `pages/settings.tsx` |
 | `/app/:t/rail`, `rail/wagons[/:id]`, `rail/requests`, `rail/reconciliation[/:id]`, `rail/weighings`, `rail/agreements` | тупик | `pages/rail.tsx` |
 | `/app/:t/bookings` | брони | `pages/bookings.tsx` |
+| `/app/:t/finance?tab=…` | финансы: обзор, начисления, журнал услуг, сверки, счета, оплаты, договоры, тарифы, неустойки | `pages/finance.tsx` |
 | `/app/:t/svh`, `svh/arrivals/new`, `svh/arrivals/:id`, `svh/consignments/:id` | СВХ | `pages/svh.tsx` |
 
 ## Путь запроса
@@ -108,4 +111,6 @@ svh-platform/
 | Действие в админке платформы | `routes/platform.ts` (команды пользователя — `/users/:id/:cmd`) + `pages/platform.tsx` | причина обязательна; запись через `auditUser` / `auditTenant` |
 | Что видно в режиме поддержки | `SUPPORT_PERMISSIONS` в `services.ts` | только права просмотра |
 | Новый график или схема занятости | данные — `server/src/analytics.ts`; рисование — `web/src/viz.tsx`; размещение — `web/src/pages/occupancy.tsx` | цвета — `VIZ` в `viz.tsx`; статусы всегда с иконкой и подписью |
+| Новая услуга из фактов | `SERVICE_CATALOG` и `collectServices` в `server/src/finance.ts` | ключ идемпотентности `ИСТОЧНИК:id`; проверить тест повторного сбора |
+| Правило расчёта суммы | `priceLine` в `server/src/finance.ts` | только BigInt, не float; версия формулы пишется в `calc` |
 | Демо-данные | `server/src/seed.ts` | на проде грузятся только в пустую базу при `SEED_DEMO=1` |

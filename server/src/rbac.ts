@@ -56,7 +56,7 @@ export const ROLE_TEMPLATES: { key: string; name: string; description: string; p
     key: 'owner', name: 'Владелец', description: 'Администрирование предприятия и просмотр всех модулей. Операционные права назначаются отдельно.',
     permissions: ['tenant.manage', 'member.invite', 'member.manage', 'site.manage', 'resource.manage', 'legal.manage',
       'client.read', 'client.manage', 'broker.manage', 'document.read', 'audit.read',
-      'rail.observe', 'booking.read', 'svh.read', 'finance.read', 'report.read', 'report.finance.read', 'report.export'],
+      'rail.observe', 'booking.read', 'svh.read', 'finance.read', 'report.read', 'report.finance.read', 'report.export', 'contract.manage', 'tariff.manage'],
   },
   {
     key: 'manager', name: 'Руководитель', description: 'Сводка, отчёты, проблемы по всем разрешённым объектам.',
@@ -85,11 +85,11 @@ export const ROLE_TEMPLATES: { key: string; name: string; description: string; p
   },
   {
     key: 'client_manager', name: 'Менеджер клиентов', description: 'Клиенты, представители, брокеры, брони.',
-    permissions: ['client.read', 'client.manage', 'broker.manage', 'booking.read', 'booking.create', 'booking.confirm', 'document.read', 'document.upload', 'report.read'],
+    permissions: ['client.read', 'client.manage', 'broker.manage', 'booking.read', 'booking.create', 'booking.confirm', 'document.read', 'document.upload', 'report.read', 'contract.manage'],
   },
   {
     key: 'accountant', name: 'Бухгалтер', description: 'Начисления, счета, оплаты, финансовые отчёты.',
-    permissions: ['finance.read', 'charge.approve', 'invoice.record', 'payment.confirm', 'report.read', 'report.finance.read', 'client.read', 'document.read'],
+    permissions: ['finance.read', 'charge.approve', 'invoice.record', 'payment.confirm', 'report.read', 'report.finance.read', 'client.read', 'document.read', 'contract.manage'],
   },
 ];
 

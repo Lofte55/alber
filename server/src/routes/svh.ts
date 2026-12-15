@@ -4,6 +4,7 @@ import type { Env, C } from '../app.ts';
 import type { Q } from '../db.ts';
 import { AppError, bad, conflict, notFound, forbidden } from '../lib.ts';
 import { audit, notify, requirePerm, requireSite, nextNumber, type MemberCtx } from '../services.ts';
+import { svhFinanceReadiness } from '../finance.ts';
 import type { Permission } from '../rbac.ts';
 
 /**
@@ -78,6 +79,7 @@ export async function issueReadiness(q: Q, k: any): Promise<Check[]> {
   const inc = await q.one<any>(`SELECT count(*)::int AS n FROM svh_incidents WHERE consignment_id=$1 AND blocking AND status<>'RESOLVED'`, [k.id]);
   const op = await q.one<any>(`SELECT count(*)::int AS n FROM svh_operations WHERE consignment_id=$1 AND status='STARTED'`, [k.id]);
   const docsOk = k.clearance_status === 'KEDEN_RECORDED' && k.dt_check === 'MATCHED' && inc.n === 0;
+  const fin = await svhFinanceReadiness(q, k); // ручное подтверждение, договор постоплаты или оплаченные счета (этап D)
   return [
     {
       key: 'documents', label: 'Документы', ok: docsOk,
@@ -85,7 +87,7 @@ export async function issueReadiness(q: Q, k: any): Promise<Check[]> {
     },
     { key: 'customs', label: 'Таможня: подтверждение выпуска', ok: confStatus(release) === 'CONFIRMED', reason: { NOT_REQUESTED: 'Подтверждение выпуска не запрошено', PENDING: 'Ожидает инспектора', DENIED: 'Выпуск не разрешён', REVOKED: 'Подтверждение выпуска отозвано', CONFIRMED: undefined }[confStatus(release) as string] },
     { key: 'keden', label: 'Кеден: отметка о выпуске', ok: !!k.keden_release_mark_at, reason: !k.keden_release_mark_at ? 'Внешняя отметка не зафиксирована' : undefined },
-    { key: 'finance', label: 'Финансы', ok: ['PAID_CONFIRMED', 'POSTPAY_CONTRACT'].includes(k.finance_status), reason: { NOT_CHECKED: 'Оплата не подтверждена уполномоченным лицом', BLOCKED: 'Выдача заблокирована по финансам', PAID_CONFIRMED: undefined, POSTPAY_CONTRACT: undefined }[k.finance_status as string] },
+    { key: 'finance', label: fin.ok && fin.basis ? `Финансы: ${fin.basis.toLowerCase()}` : 'Финансы', ok: fin.ok, reason: fin.reason },
     { key: 'recipient', label: 'Получатель', ok: ['NOT_REQUIRED', 'CONFIRMED'].includes(k.recipient_check), reason: k.recipient_check === 'NOT_CHECKED' ? 'Полномочия получателя не проверены' : undefined },
     {
       key: 'operation', label: 'Операция', ok: k.kind === 'FOR_SVH' && ['STORED', 'IN_TRANSPORT'].includes(k.placement) && op.n === 0,
@@ -95,14 +97,14 @@ export async function issueReadiness(q: Q, k: any): Promise<Check[]> {
 }
 
 /** Агрегированное состояние для списков. Не заменяет исходные измерения. */
-export function aggregateState(k: any, hasBlocking: boolean, release: string, unload: string) {
+export function aggregateState(k: any, hasBlocking: boolean, release: string, unload: string, financeOk?: boolean) {
   if (k.placement === 'ISSUED') return 'ISSUED';
   if (k.placement === 'ONWARD_TRANSIT') return 'ONWARD';
   if (hasBlocking || k.dt_check === 'MISMATCH') return 'PROBLEM';
   if (k.clearance_status !== 'KEDEN_RECORDED') return 'WAITING_DOCUMENTS';
   if (k.placement === 'IN_TRANSPORT' && unload !== 'CONFIRMED') return 'WAITING_UNLOAD';
   if (release !== 'CONFIRMED' || !k.keden_release_mark_at || k.dt_check !== 'MATCHED') return 'WAITING_RELEASE';
-  if (!['PAID_CONFIRMED', 'POSTPAY_CONTRACT'].includes(k.finance_status)) return 'WAITING_PAYMENT';
+  if (!(financeOk ?? ['PAID_CONFIRMED', 'POSTPAY_CONTRACT'].includes(k.finance_status))) return 'WAITING_PAYMENT';
   return 'READY';
 }
 
@@ -300,10 +302,14 @@ export async function listConsignments(q: Q, tenantId: string, siteIds: string[]
             (SELECT count(*)::int FROM svh_incidents i WHERE i.consignment_id=k.id AND i.blocking AND i.status<>'RESOLVED') AS blocking_incidents,
             a.zone_entered_at, a.registration_confirmed_at
        ${K_FROM} WHERE k.tenant_id=$1 AND k.site_id = ANY($2::uuid[]) ORDER BY k.created_at DESC LIMIT 1000`, [tenantId, siteIds]);
+  // Плательщики с действующим договором постоплаты — для статуса «ждут оплаты» в списках (подробно — в карточке)
+  const postpay = new Set((await q.query<{ client_id: string }>(
+    `SELECT DISTINCT client_id FROM fin_contracts WHERE tenant_id=$1 AND status='ACTIVE' AND settlement='POSTPAY' AND valid_from <= CURRENT_DATE AND (valid_to IS NULL OR valid_to >= CURRENT_DATE)`, [tenantId])).map((r) => r.client_id));
+  const finOk = (k: any) => k.finance_status !== 'BLOCKED' && (['PAID_CONFIRMED', 'POSTPAY_CONTRACT'].includes(k.finance_status) || postpay.has(k.payer_client_id ?? k.client_id));
   return rows.map((k) => ({
     ...k,
     unload_status: k.unload_status ?? 'NOT_REQUESTED', release_status: k.release_status ?? 'NOT_REQUESTED',
-    state: aggregateState(k, k.blocking_incidents > 0, k.release_status ?? 'NOT_REQUESTED', k.unload_status ?? 'NOT_REQUESTED'),
+    state: aggregateState(k, k.blocking_incidents > 0, k.release_status ?? 'NOT_REQUESTED', k.unload_status ?? 'NOT_REQUESTED', finOk(k)),
     timer: k.kind === 'FOR_SVH' ? timerOf(k) : { state: 'NOT_STARTED' },
   }));
 }
@@ -392,7 +398,7 @@ svhRoutes.get('/consignments/:id', async (c) => {
   const blocking = (incidents as any[]).some((i) => i.blocking && i.status !== 'RESOLVED');
   const dup = k.short_decl_number ? await db.query(`SELECT id, number FROM svh_consignments WHERE tenant_id=$1 AND short_decl_number=$2 AND id<>$3`, [ctx.tenant.id, k.short_decl_number, id]) : [];
   return c.json({
-    ...k, unload_status: unload, release_status: release, state: aggregateState(k, blocking, release, unload), timer: timerOf(k),
+    ...k, unload_status: unload, release_status: release, state: aggregateState(k, blocking, release, unload, (await svhFinanceReadiness(db, k)).ok), timer: timerOf(k),
     confirmations, declarations, checks, operations, movements, incidents, issue, history, sameShortDecl: dup,
     unloadChecks: await unloadReadiness(db, k), issueChecks: await issueReadiness(db, k),
   });
