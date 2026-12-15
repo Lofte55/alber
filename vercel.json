@@ -4,7 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/[...path].js": {
+    "api/index.js": {
       "maxDuration": 60,
       "includeFiles": "server/migrations/**"
     }
@@ -13,6 +13,10 @@
     "fra1"
   ],
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api?__p=:path*"
+    },
     {
       "source": "/login",
       "destination": "/app.html"
