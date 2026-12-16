@@ -11,6 +11,7 @@ import { needsMfa, MODULES } from '../rbac.ts';
 import { config } from '../config.ts';
 import type { Q } from '../db.ts';
 import { portalsOf, PORTAL_PERMISSIONS } from '../portal.ts';
+import { createTrainingTenant } from '../seed.ts';
 
 export const authRoutes = new Hono<Env>();
 
@@ -64,7 +65,7 @@ authRoutes.get('/me', async (c) => {
   if (!mfaPending) {
     portals = (await portalsOf(db, user.id)).map((p) => ({ id: p.id, tenantId: p.tenant_id, tenantName: p.tenant_name, clientName: p.client_name, perms: p.perms, lastUsedAt: p.last_used_at }));
     const rows = await db.query<any>(
-      `SELECT t.id, t.name, t.status, t.city, m.last_used_at, t.onboarding_completed_at
+      `SELECT t.id, t.name, t.status, t.city, m.last_used_at, t.onboarding_completed_at, t.is_training
          FROM memberships m JOIN tenants t ON t.id=m.tenant_id
         WHERE m.user_id=$1 AND m.status='ACTIVE' ORDER BY m.last_used_at DESC NULLS LAST, t.name`,
       [user.id],
@@ -74,10 +75,10 @@ authRoutes.get('/me', async (c) => {
       if (!ctx) continue;
       const sites = await db.query<{ name: string; modules: string[] }>('SELECT name, modules FROM sites WHERE id = ANY($1::uuid[]) AND is_active ORDER BY name', [ctx.siteIds]);
       workspaces.push({
-        id: r.id, name: r.name, status: r.status, city: r.city, lastUsedAt: r.last_used_at,
+        id: r.id, name: r.name, status: r.status, city: r.city, lastUsedAt: r.last_used_at, isTraining: r.is_training,
         roles: ctx.roles.map((x) => x.name), sites: sites.map((s) => s.name),
         modules: MODULES.filter((m) => sites.some((s) => s.modules.includes(m))),
-        mfaRequired: config.mfaRequired && needsMfa(ctx.perms),
+        mfaRequired: config.mfaRequired && needsMfa(ctx.perms) && !r.is_training,
       });
     }
   }
@@ -369,4 +370,43 @@ authRoutes.post('/client-invitations/:token/accept', async (c) => {
     return { memberId };
   });
   return c.json({ ok: true, ...result });
+});
+
+// ── Учебное предприятие: тренировка на синтетических данных, ничего не меняет в рабочих ──
+const TRAINING_ROLES: Record<string, string[]> = {
+  all: ['rail_dispatcher', 'svh_operator', 'svh_supervisor', 'client_manager', 'accountant'],
+  rail: ['rail_dispatcher'], svh: ['svh_operator', 'svh_supervisor'], finance: ['accountant'], clients: ['client_manager'],
+};
+authRoutes.post('/training', async (c) => {
+  const user = requireFullUser(c);
+  const db = c.get('db');
+  const { role } = z.object({ role: z.enum(['all', 'rail', 'svh', 'finance', 'clients']).default('all') }).parse(await c.req.json().catch(() => ({})));
+  // Учебный объект — для сотрудников предприятий и админа платформы (клиентам он не нужен)
+  const staff = user.is_platform_admin || !!(await db.one(`SELECT 1 FROM memberships m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=$1 AND m.status='ACTIVE' AND NOT t.is_training`, [user.id]));
+  if (!staff) throw new AppError(403, 'FORBIDDEN', 'Учебный объект доступен сотрудникам предприятий');
+  const existing = await db.one<any>(`SELECT id FROM tenants WHERE is_training AND training_owner_id=$1`, [user.id]);
+  if (existing) return c.json({ tenantId: existing.id, created: false });
+  rateLimit(`training:${user.id}`, 3, 60 * 60_000);
+  const me = await db.one<any>('SELECT name FROM users WHERE id=$1', [user.id]);
+  const tenantId = await db.tx(async (q) => {
+    await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`training:${user.id}`]);
+    const again = await q.one<any>(`SELECT id FROM tenants WHERE is_training AND training_owner_id=$1`, [user.id]);
+    if (again) return again.id as string;
+    return createTrainingTenant(q, user.id, me.name, TRAINING_ROLES[role]);
+  });
+  return c.json({ tenantId, created: true }, 201);
+});
+
+/** Удалить нельзя (журнал), но можно «начать заново»: учебный объект закрывается и создаётся новый. */
+authRoutes.post('/training/reset', async (c) => {
+  const user = requireFullUser(c);
+  const db = c.get('db');
+  await db.tx(async (q) => {
+    const t = await q.one<any>(`SELECT id FROM tenants WHERE is_training AND training_owner_id=$1 FOR UPDATE`, [user.id]);
+    if (!t) return;
+    await q.query(`UPDATE tenants SET training_owner_id=NULL, status='SUSPENDED', name=name || ' — закрыт' WHERE id=$1`, [t.id]);
+    await q.query(`UPDATE memberships SET status='REVOKED', revoked_at=now() WHERE tenant_id=$1`, [t.id]);
+    await audit(q, { tenantId: t.id, actor: user.id, action: 'tenant.training_reset' });
+  });
+  return c.json({ ok: true });
 });

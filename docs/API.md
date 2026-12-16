@@ -28,6 +28,8 @@
 | POST | `/api/auth/connect-requests` | — |
 | GET | `/api/auth/client-invitations/:token` | — |
 | POST | `/api/auth/client-invitations/:token/accept` | — |
+| POST | `/api/auth/training` | — |
+| POST | `/api/auth/training/reset` | — |
 
 ## Администратор платформы (нужна MFA)
 
@@ -252,6 +254,18 @@
 | GET | `/api/t/:tenantId/client-requests/:id` | — |
 | POST | `/api/t/:tenantId/client-requests/:id/:cmd{review|accept|reject}` | booking.create, rail.reconcile, rail.confirm_event<br>команды: perm→portal.requests, action→booking.created, perm→portal.requests |
 
+## Онбординг — задачи дня, первые шаги, тур, «Пройти вместе»
+
+Файл: `server/src/routes/guide.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/guide` | — |
+| POST | `/api/t/:tenantId/guide/:cmd{tour-done|tour-reset|hide-first-steps|show-first-steps}` | — |
+| POST | `/api/t/:tenantId/guide/mark` | — |
+| GET | `/api/t/:tenantId/guide/walkthrough/:key` | — |
+| POST | `/api/t/:tenantId/guide/walkthrough/:key/done` | — |
+
 ## Этап F — кабинет клиента (внешний API; доступ по client_members и правам portal.*)
 
 Файл: `server/src/routes/portal.ts`
@@ -284,4 +298,4 @@
 
 Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
 
-Всего маршрутов: 194.
+Всего маршрутов: 201.

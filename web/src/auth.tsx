@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { api, queryClient } from './api';
 import { PageSkeleton } from './ui';
 
-export interface Workspace { id: string; name: string; status: string; city: string | null; roles: string[]; sites: string[]; modules: string[]; mfaRequired: boolean; lastUsedAt: string | null }
+export interface Workspace { id: string; name: string; status: string; isTraining?: boolean; city: string | null; roles: string[]; sites: string[]; modules: string[]; mfaRequired: boolean; lastUsedAt: string | null }
 export interface Portal { id: string; tenantId: string; tenantName: string; clientName: string; perms: string[]; lastUsedAt: string | null }
 export interface Me {
   user: { id: string; email: string; name: string; isPlatformAdmin: boolean; mfaEnabled: boolean } | null;
@@ -30,7 +30,8 @@ export function nextRoute(me: Me, returnTo?: string | null): string {
   if (me.mfaSetupRequired) return `/mfa?setup=1${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ''}`;
   const safe = safeReturnTo(returnTo);
   if (safe) return safe;
-  const ws = me.workspaces ?? [];
+  // Учебный объект не участвует в выборе по умолчанию — открывается из меню «Учебный режим»
+  const ws = (me.workspaces ?? []).filter((w) => !w.isTraining);
   const portals = me.portals ?? [];
   // Сотрудник одного предприятия без кабинетов клиента — сразу в работу; клиент одного кабинета — в кабинет
   if (ws.length === 1 && !portals.length) return `/app/${ws[0].id}/dashboard`;

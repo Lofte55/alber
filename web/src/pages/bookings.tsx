@@ -39,7 +39,7 @@ export function BookingsPage() {
     queryFn: () => api<{ items: any[] }>(`/t/${tenantId}/bookings?${filter}&from=${encodeURIComponent(almaty(week, '00:00'))}&to=${encodeURIComponent(almaty(addDays(week, 7), '00:00'))}`),
   });
   const pending = useQuery({ queryKey: ['bookings', tenantId, filter, 'pending'], queryFn: () => api<{ items: any[] }>(`/t/${tenantId}/bookings?${filter}&status=ACTIVE`) });
-  const [create, setCreate] = useState<{ resourceId?: string; day?: string } | null>(null);
+  const [create, setCreate] = useState<{ resourceId?: string; day?: string } | null>(sp.get('new') === '1' ? {} : null);
   const [open, setOpen] = useState<string | null>(null);
   const [typeF, setTypeF] = useState('');
   const resources = (res.data?.items ?? []).filter((r) => !typeF || r.type === typeF);

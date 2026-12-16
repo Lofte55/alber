@@ -16,7 +16,7 @@ import { ALL_PERMISSIONS } from './rbac.ts';
 const addDays = (s: string, n: number) => { const x = new Date(`${s}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 export async function runJob(db: Db, job: 'morning' | 'evening') {
-  const tenants = await db.query<{ id: string }>(`SELECT id FROM tenants WHERE status='ACTIVE'`);
+  const tenants = await db.query<{ id: string }>(`SELECT id FROM tenants WHERE status='ACTIVE' AND NOT is_training`);
   const results: Record<string, unknown>[] = [];
   for (const t of tenants) {
     const today = await tenantToday(db, t.id);

@@ -15,6 +15,7 @@ import { buildAnalytics } from '../analytics.ts';
 import { financeRoutes } from './finance.ts';
 import { reportRoutes } from './reports.ts';
 import { clientPortalRoutes } from './client-portal.ts';
+import { guideRoutes } from './guide.ts';
 
 export const tenantRoutes = new Hono<Env>();
 const tid = (c: C) => c.get('ctx').tenant.id;
@@ -40,7 +41,7 @@ function staleIf(row: unknown) {
 tenantRoutes.get('/context', async (c) => {
   const ctx = c.get('ctx');
   const db = c.get('db');
-  const t = await db.one<any>('SELECT id, name, city, contact_phone, contact_email, timezone, onboarding_step, onboarding_completed_at, version FROM tenants WHERE id=$1', [ctx.tenant.id]);
+  const t = await db.one<any>('SELECT id, name, city, contact_phone, contact_email, timezone, onboarding_step, onboarding_completed_at, version, is_training FROM tenants WHERE id=$1', [ctx.tenant.id]);
   const sites = await db.query<any>(
     'SELECT id, name, code, modules, is_active, station FROM sites WHERE tenant_id=$1 AND id = ANY($2::uuid[]) ORDER BY name',
     [ctx.tenant.id, ctx.siteIds],
@@ -689,6 +690,7 @@ tenantRoutes.route('/documents', documentRoutes);
 tenantRoutes.route('/finance', financeRoutes);
 tenantRoutes.route('/', reportRoutes);
 tenantRoutes.route('/', clientPortalRoutes);
+tenantRoutes.route('/', guideRoutes);
 tenantRoutes.route('/rail', railRoutes);
 tenantRoutes.route('/bookings', bookingRoutes);
 tenantRoutes.route('/svh', svhRoutes);

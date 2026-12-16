@@ -240,7 +240,7 @@ export function NewArrivalPage() {
       <Link to={`${base}/svh`} className="link small" style={{ alignSelf: 'flex-start' }}><ArrowLeft size={14} style={{ verticalAlign: -2 }} /> СВХ</Link>
       <PageHeader title="Новое прибытие" sub="Один транспорт может везти несколько партий разных клиентов: для каждого получателя — отдельная партия. Груз, следующий дальше транзитом, отмечается отдельно и не попадает в остаток СВХ." />
       {err && !Object.keys(err.fields).length && <Alert tone="err">{err.message}</Alert>}
-      <section className="card card-pad stack gap-16">
+      <section className="card card-pad stack gap-16" data-tour="arrival-form">
         <div className="section-title">1. Транспорт</div>
         {sites.length > 1 && <Select label="Объект" options={sites.map((s) => ({ value: s.id, label: s.name }))} value={siteId} onChange={(e) => setSiteId(e.target.value)} />}
         <div className="tabs" role="tablist">
@@ -331,7 +331,7 @@ export function ArrivalCardPage() {
       <Link to={`${base}/svh`} className="link small" style={{ alignSelf: 'flex-start' }}><ArrowLeft size={14} style={{ verticalAlign: -2 }} /> СВХ</Link>
       <PageHeader title={`Прибытие ${a.number}`}
         sub={<span className="row gap-8 wrap"><Chip tone={a.placement === 'IN_CUSTOMS_ZONE' ? 'dark' : 'info'}>{ARRIVAL_PLACEMENT[a.placement]}</Chip><TimerChip timer={a.timer} /><span className="tag mono">{a.kind === 'TRUCK' ? `${a.truck_number}${a.trailer_number ? ` / ${a.trailer_number}` : ''}` : a.kind === 'WAGON' ? `Вагон ${a.wagon_number}` : 'Посылка'}</span></span>}
-        actions={open && <div className="row gap-8 wrap">
+        actions={open && <div className="row gap-8 wrap" data-tour="arrival-actions">
           {a.placement !== 'IN_CUSTOMS_ZONE' && can('svh.receive') && <Button variant="primary" icon={<Warehouse />} onClick={() => setDrawer('enter-zone')}>Размещён в зоне СВХ</Button>}
           {a.zone_entered_at && !a.registration_confirmed_at && can('svh.customs.record') && <Button variant="primary" icon={<ShieldCheck />} loading={simple.isPending} onClick={() => simple.mutate('confirm-registration')}>Регистрация подтверждена</Button>}
           {can('svh.receive') && <Button icon={<Truck />} onClick={() => setDrawer('leave')}>Выезд</Button>}

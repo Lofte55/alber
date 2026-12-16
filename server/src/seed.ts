@@ -282,6 +282,30 @@ export async function seed(db: Db) {
 }
 
 /**
+ * Учебное предприятие: копия комбинированного демо-объекта для тренировки сотрудника.
+ * Один на пользователя, помечено is_training; данные синтетические. Роли — владелец + выбранные рабочие.
+ */
+export async function createTrainingTenant(q: Q, userId: string, userName: string, roleKeys: string[]) {
+  const t = await createTenant(q, { name: `Учебный объект (${userName.split(' ')[0]})`, city: 'Павлодар' });
+  await q.query('UPDATE tenants SET is_training=true, training_owner_id=$2, onboarding_step=5, onboarding_completed_at=now() WHERE id=$1', [t, userId]);
+  await legal(q, t, 'ТОО «Учебный терминал»', '000000000900', 'Павлодар, учебная площадка');
+  const s = await site(q, t, 'Учебная база', 'TRAIN', 'Павлодар', ['SVH', 'RAIL', 'PLACES']);
+  for (let i = 1; i <= 3; i++) await res(q, t, s, 'TRACK', `П-${i}`, `Путь ${i}`, 'вагон', [7, 7, 4][i - 1], i);
+  await res(q, t, s, 'CUSTOMS_ZONE', 'СС-1', 'Зона таможенного хранения', 'машиномест', 10, 10);
+  await res(q, t, s, 'COVERED_WAREHOUSE', 'СК-1', 'Крытый склад', 'м²', 1500, 11);
+  await res(q, t, s, 'OPEN_YARD', 'ОП-1', 'Открытая площадка', 'м²', 3000, 12);
+  for (let i = 1; i <= 3; i++) await res(q, t, s, 'GATE', `В-${i}`, `Ворота №${i}`, null, null, 20 + i);
+  for (let i = 1; i <= 4; i++) await res(q, t, s, 'PLACE', `М-${i}`, `Место ${i}`, 'м²', 200, 30 + i);
+  await member(q, t, userId, ['owner', ...roleKeys.filter((k) => k !== 'owner')]);
+  const c1 = await client(q, t, 'ТОО «Учебный клиент 1»', '000000000901', 'Иван', '+7 700 000 90 01');
+  const c2 = await client(q, t, 'ТОО «Учебный клиент 2»', '000000000902', 'Асель', '+7 700 000 90 02');
+  await seedRail(q, t, s, userId, 'Учебная станция', [c1, c2], '7300');
+  await seedSvh(q, t, s, { operator: userId, lead: userId }, [c1, c2]);
+  await audit(q, { tenantId: t, actor: userId, action: 'tenant.training_created', reason: 'Учебное предприятие' });
+  return t;
+}
+
+/**
  * Демо кабинета клиента (этап F). Идемпотентно и только для предприятий «(демо)»: на проде база уже заполнена,
  * поэтому учётки клиентов создаются отдельно от seed() при первом запуске новой версии.
  */

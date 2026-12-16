@@ -478,7 +478,7 @@ export function RequestsPage() {
   const [sp, setSp] = useSearchParams();
   const status = sp.get('status') ?? 'OPEN';
   const q = useQuery({ queryKey: ['rail-requests', tenantId, filter, status], queryFn: () => api<{ items: any[] }>(`/t/${tenantId}/rail/requests?status=${status === 'ALL' ? '' : status}&${filter}`) });
-  const [create, setCreate] = useState(false);
+  const [create, setCreate] = useState(sp.get('new') === '1');
   const [open, setOpen] = useState<string | null>(null);
   if (!sites.length) return <div className="page"><PageHeader title="Заявки" /><NoRailSite /></div>;
   return (
@@ -643,7 +643,7 @@ export function CensusListPage() {
         actions={can('rail.reconcile') && <Button variant="primary" icon={<Plus />} onClick={() => setForm(true)}>Новая перепись</Button>} />
       <RailTabs />
       {form && (
-        <div className="card card-pad stack gap-16">
+        <div className="card card-pad stack gap-16" data-tour="census-form">
           <div className="card-title">Новая перепись</div>
           <div className="grid grid-3">
             {sites.length > 1 && <Select label="Объект" options={sites.map((s) => ({ value: s.id, label: s.name }))} value={siteId} onChange={(e) => setSiteId(e.target.value)} />}
@@ -713,7 +713,7 @@ export function CensusPage() {
       <section className="stack gap-12">
         <h2 className="section-title">1. Номера по путям</h2>
         <p className="small muted">Отметьте «Путь проверен», даже если он пуст. Непроверенный путь не считается пустым — по нему уборка не предлагается.</p>
-        <div className="grid grid-2">
+        <div className="grid grid-2" data-tour="census-tracks">
           {s.tracks.map((t: any) => <TrackCensus key={t.id} snapId={s.id} track={t} current={s.current.filter((c: any) => c.track_id === t.id).map((c: any) => c.number)} editable={editable} />)}
         </div>
       </section>
@@ -757,7 +757,7 @@ export function CensusPage() {
           {editable && can('rail.confirm_event') && (
             <div className="row between wrap gap-12">
               <span className="small muted">Будет применено: {actionable.filter((i: any) => (decisions[i.key]?.apply ?? true)).length}; в расхождения: {actionable.filter((i: any) => decisions[i.key]?.apply === false).length + (s.diff.summary.DUPLICATE ?? 0)}</span>
-              <Button variant="primary" icon={<Check />} onClick={() => setConfirm(true)}>Применить перепись</Button>
+              <Button variant="primary" icon={<Check />} onClick={() => setConfirm(true)} data-tour="census-apply">Применить перепись</Button>
             </div>
           )}
           {editable && !can('rail.confirm_event') && <Alert tone="info">Применить перепись может сотрудник с правом подтверждения событий.</Alert>}

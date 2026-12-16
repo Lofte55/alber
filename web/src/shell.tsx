@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Siren, Inbox } from 'lucide-react';
+import { Siren, Inbox, Compass } from 'lucide-react';
+import { QuickNewButton, Tour, WalkthroughPanel, TrainingBar, TrainingButton, BottomBar, startTour, useQuickActions } from './guide';
 import {
   Bell, Building2, Briefcase, ChevronDown, FileText, History, LayoutDashboard, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen,
   Search, Settings, ShieldCheck, TrainFront, Users, Wallet, Warehouse, ChartColumn, ArrowRight, MapPin, KeyRound, Repeat,
@@ -60,7 +61,7 @@ export function WorkspaceLayout() {
   );
 }
 
-interface NavItem { to: string; label: string; icon: ReactNode; show: boolean; pending?: boolean; badge?: number }
+interface NavItem { to: string; label: string; icon: ReactNode; show: boolean; pending?: boolean; badge?: number; tour?: string }
 
 function useNav(): { group?: string; items: NavItem[] }[] {
   const { ctx, can } = useWs();
@@ -74,21 +75,21 @@ function useNav(): { group?: string; items: NavItem[] }[] {
       { to: '/problems', label: 'Очередь проблем', icon: <Siren />, show: can('rail.observe', 'svh.read', 'finance.read') },
     ] },
     { group: t('nav.ops'), items: [
-      { to: '/svh', label: t('nav.svh'), icon: <Warehouse />, show: mod('SVH') && can('svh.read') },
-      { to: '/rail', label: t('nav.rail'), icon: <TrainFront />, show: mod('RAIL') && can('rail.observe') },
+      { to: '/svh', label: t('nav.svh'), icon: <Warehouse />, show: mod('SVH') && can('svh.read'), tour: 'nav-svh' },
+      { to: '/rail', label: t('nav.rail'), icon: <TrainFront />, show: mod('RAIL') && can('rail.observe'), tour: 'nav-rail' },
       { to: '/bookings', label: t('nav.places'), icon: <LayoutGrid />, show: (mod('PLACES') || mod('RAIL')) && can('booking.read') },
     ] },
     { group: t('nav.directory'), items: [
-      { to: '/clients', label: t('nav.clients'), icon: <Briefcase />, show: can('client.read') },
+      { to: '/clients', label: t('nav.clients'), icon: <Briefcase />, show: can('client.read'), tour: 'nav-clients' },
       { to: '/brokers', label: t('nav.brokers'), icon: <FileText />, show: can('client.read', 'broker.manage') },
       { to: '/client-requests', label: 'Заявки клиентов', icon: <Inbox />, show: can('client.manage', 'booking.create', 'booking.confirm', 'rail.reconcile', 'rail.confirm_event', 'payment.confirm', 'invoice.record') },
     ] },
     { group: t('nav.money'), items: [
-      { to: '/finance', label: t('nav.finance'), icon: <Wallet />, show: can('finance.read', 'contract.manage', 'tariff.manage') },
-      { to: '/reports', label: t('nav.reports'), icon: <ChartColumn />, show: can('report.read', 'report.finance.read', 'audit.read') },
+      { to: '/finance', label: t('nav.finance'), icon: <Wallet />, show: can('finance.read', 'contract.manage', 'tariff.manage'), tour: 'nav-finance' },
+      { to: '/reports', label: t('nav.reports'), icon: <ChartColumn />, show: can('report.read', 'report.finance.read', 'audit.read'), tour: 'nav-reports' },
     ] },
     { group: t('nav.admin'), items: [
-      { to: '/settings/organization', label: t('nav.organization'), icon: <Building2 />, show: can('tenant.manage', 'legal.manage') },
+      { to: '/settings/organization', label: t('nav.organization'), icon: <Building2 />, show: can('tenant.manage', 'legal.manage'), tour: 'nav-settings' },
       { to: '/settings/sites', label: t('nav.sites'), icon: <MapPin />, show: can('site.manage', 'resource.manage') },
       { to: '/settings/team', label: t('nav.team'), icon: <Users />, show: can('member.invite', 'member.manage', 'tenant.manage') },
       { to: '/settings/roles', label: t('nav.roles'), icon: <ShieldCheck />, show: can('tenant.manage', 'member.manage') },
@@ -126,7 +127,7 @@ function Shell({ children }: { children: ReactNode }) {
             <div key={i} className="stack gap-4">
               {g.group && <div className="nav-group">{g.group}</div>}
               {g.items.map((it) => (
-                <NavLink key={it.to} to={`${base}${it.to}`} className={({ isActive }) => cx('nav-item', isActive && 'active', it.pending && 'pending')} title={it.label}>
+                <NavLink key={it.to} to={`${base}${it.to}`} className={({ isActive }) => cx('nav-item', isActive && 'active', it.pending && 'pending')} title={it.label} data-tour={it.tour}>
                   {it.icon}<span className="nav-label">{it.label}</span>
                   {it.pending && <span className="nav-badge xs fog">скоро</span>}
                   {!!it.badge && <span className="nav-badge chip chip-accent" style={{ height: 20 }}>{it.badge}</span>}
@@ -144,6 +145,7 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="main">
         <Topbar onMenu={() => setDrawer(true)} />
+        <TrainingBar />
         {ctx.support && (
           <div className="support-bar" role="status">
             <strong>Режим поддержки платформы — только просмотр</strong>
@@ -153,6 +155,9 @@ function Shell({ children }: { children: ReactNode }) {
         )}
         {children}
       </div>
+      <BottomBar onMenu={() => setDrawer(true)} />
+      <Tour />
+      <WalkthroughPanel />
     </div>
   );
 }
@@ -168,6 +173,7 @@ const CRUMB: Record<string, string> = {
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const { ctx, base, siteId, setSiteId } = useWs();
   const loc = useLocation();
+  const nav = useNavigate();
   const parts = loc.pathname.replace(base, '').split('/').filter(Boolean);
   const me = useMe();
   const [menu, setMenu] = useState(false);
@@ -184,13 +190,14 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         ))}
       </nav>
       {ctx.sites.length > 1 && (
-        <select className="select desktop-only" style={{ width: 220, height: 40, borderRadius: 12, borderColor: 'var(--ui-border)' }} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label="Объект">
+        <select data-tour="site" className="select desktop-only" style={{ width: 220, height: 40, borderRadius: 12, borderColor: 'var(--ui-border)' }} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label="Объект">
           <option value="">Все объекты</option>
           {ctx.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}
       <GlobalSearch />
-      <Link to={`${base}/notifications`} className="btn btn-ghost btn-icon" style={{ position: 'relative' }} aria-label={`Уведомления${ctx.unreadNotifications ? `, непрочитанных: ${ctx.unreadNotifications}` : ''}`}>
+      <span className="desktop-only"><QuickNewButton /></span>
+      <Link to={`${base}/notifications`} data-tour="bell" className="btn btn-ghost btn-icon" style={{ position: 'relative' }} aria-label={`Уведомления${ctx.unreadNotifications ? `, непрочитанных: ${ctx.unreadNotifications}` : ''}`}>
         <Bell />{ctx.unreadNotifications > 0 && <span className="dot">{ctx.unreadNotifications}</span>}
       </Link>
       <div style={{ position: 'relative' }}>
@@ -206,6 +213,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
               </div>
               <hr className="divider" style={{ margin: '4px 0' }} />
               <Link className="pop-item" role="menuitem" to={`${base}/profile`} onClick={() => setMenu(false)}><KeyRound />Профиль и безопасность</Link>
+              <button className="pop-item" role="menuitem" onClick={() => { setMenu(false); if (!loc.pathname.endsWith('/dashboard')) nav(`${base}/dashboard`); setTimeout(startTour, 400); }}><Compass />Как пользоваться кабинетом</button>
+              <TrainingButton />
               {(me.data?.workspaces?.length ?? 0) > 1 && <Link className="pop-item" role="menuitem" to="/select-workspace"><Repeat />Сменить предприятие</Link>}
               {me.data?.user?.isPlatformAdmin && <Link className="pop-item" role="menuitem" to="/platform-admin"><Settings />Администрирование платформы</Link>}
               <button className="pop-item" role="menuitem" onClick={logout}><LogOut />Выйти</button>
@@ -232,13 +241,16 @@ function GlobalSearch() {
     return () => window.removeEventListener('keydown', h);
   }, []);
   const res = useQuery({ queryKey: ['search', tenantId, debounced], queryFn: () => api<{ items: any[] }>(`/t/${tenantId}/search?q=${encodeURIComponent(debounced)}`), enabled: debounced.length >= 2 });
-  const items = res.data?.items ?? [];
+  const actions = useQuickActions();
+  const ql = q.trim().toLowerCase();
+  const actionHits = ql.length >= 2 ? actions.filter((a) => a.label.toLowerCase().includes(ql) || a.words.split(' ').some((w) => w.startsWith(ql))).slice(0, 4) : [];
+  const items = [...actionHits.map((a) => ({ type: 'action', id: a.key, title: a.label, subtitle: a.hint, link: a.to })), ...(res.data?.items ?? [])];
   const go = (link: string) => { setOpen(false); setQ(''); nav(`${base}${link}`); };
-  const LABEL: Record<string, string> = { client: 'Клиент', site: 'Объект', resource: 'Ресурс' };
+  const LABEL: Record<string, string> = { client: 'Клиент', site: 'Объект', resource: 'Ресурс', action: 'Действие' };
   return (
-    <div className="search desktop-only">
+    <div className="search desktop-only" data-tour="search">
       <Search aria-hidden />
-      <input ref={ref} className="input" placeholder="Клиент, объект, путь…" value={q} role="combobox" aria-expanded={open && debounced.length >= 2} aria-label="Глобальный поиск"
+      <input ref={ref} className="input" placeholder="Клиент, путь или действие…" value={q} role="combobox" aria-expanded={open && debounced.length >= 2} aria-label="Глобальный поиск"
         onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)); }
@@ -249,14 +261,14 @@ function GlobalSearch() {
       {!q && <kbd>⌘K</kbd>}
       {open && debounced.length >= 2 && (
         <div className="pop" role="listbox" style={{ left: 0, right: 0, top: 46 }}>
-          {res.isPending ? <div className="pop-item fog">{t('common.loading')}</div> : items.length ? items.map((it, i) => (
+          {res.isPending && !actionHits.length ? <div className="pop-item fog">{t('common.loading')}</div> : items.length ? items.map((it, i) => (
             <button key={it.type + it.id} className="pop-item" role="option" aria-selected={i === active} onMouseDown={() => go(it.link)}>
               <span className="tag" style={{ minWidth: 64, justifyContent: 'center' }}>{LABEL[it.type]}</span>
               <span className="flex-1 stack"><span>{it.title}</span>{it.subtitle && <span className="xs fog">{it.subtitle}</span>}</span>
               <ArrowRight />
             </button>
           )) : <div className="pop-item fog">Ничего не найдено</div>}
-          <div className="xs fog" style={{ padding: '6px 12px' }}>Поиск по вагонам, машинам и декларациям появится с модулями тупика и СВХ.</div>
+          <div className="xs fog" style={{ padding: '6px 12px' }}>Ищет клиентов, объекты, пути и действия. Попробуйте «перепись», «прибытие», «оплата».</div>
         </div>
       )}
     </div>

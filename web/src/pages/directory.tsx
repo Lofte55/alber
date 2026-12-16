@@ -37,7 +37,7 @@ export function ClientsPage() {
     queryFn: () => api<any>(`/t/${tenantId}/clients?q=${encodeURIComponent(sp.get('q') ?? '')}&page=${page}&active=${active}`),
     placeholderData: keepPreviousData,
   });
-  const [create, setCreate] = useState(false);
+  const [create, setCreate] = useState(sp.get('new') === '1');
   const filtered = !!sp.get('q') || active !== 'true';
   return (
     <div className="page">

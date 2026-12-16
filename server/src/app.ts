@@ -116,7 +116,8 @@ export function createApp(db: Db) {
     // Одинаковый ответ для «нет такого» и «нет доступа» — не раскрываем существование чужих предприятий.
     if (!ctx) throw new AppError(403, 'NO_ACCESS', 'Нет доступа к этому рабочему пространству');
     if (ctx.tenant.status !== 'ACTIVE') throw new AppError(403, 'TENANT_SUSPENDED', 'Рабочее пространство приостановлено. Обратитесь к администратору платформы.');
-    if (config.mfaRequired && needsMfa(ctx.perms) && !user.mfa_enabled) throw new AppError(403, 'MFA_SETUP_REQUIRED', 'Для ваших полномочий нужна двухфакторная защита. Настройте её, чтобы продолжить.');
+    // Учебный объект — синтетические данные: MFA для тренировки не требуется
+    if (config.mfaRequired && needsMfa(ctx.perms) && !user.mfa_enabled && !ctx.tenant.is_training) throw new AppError(403, 'MFA_SETUP_REQUIRED', 'Для ваших полномочий нужна двухфакторная защита. Настройте её, чтобы продолжить.');
     c.set('ctx', ctx);
     await next();
   });

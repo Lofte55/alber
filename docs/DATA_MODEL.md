@@ -1182,3 +1182,33 @@ _PORTAL-03. Заявки клиента: запрос, а не факт. Под�
 - `documents`: client_visible_at timestamptz
 - `documents`: uploaded_by_client boolean NOT NULL DEFAULT false
 
+## 009_guide.sql
+
+Онбординг и подсказки: пройденный тур, скрытые «Первые шаги», ручные отметки задач дня, учебное предприятие.
+
+### user_guide
+
+_Онбординг и подсказки: пройденный тур, скрытые «Первые шаги», ручные отметки задач дня, учебное предприятие._
+
+- `user_id` uuid NOT NULL REFERENCES users(id)
+- `scope` text NOT NULL,                 -- 'tenant:<id>' или 'portal'
+- `tour_done_at` timestamptz
+- `first_steps_hidden_at` timestamptz
+- `walkthroughs_done` text[] NOT NULL DEFAULT '{}'
+- `updated_at` timestamptz NOT NULL DEFAULT now()
+
+### guide_marks
+
+_Задачи дня без автоматической проверки (например, «просмотрел утренний отчёт») отмечаются вручную_
+
+- `user_id` uuid NOT NULL REFERENCES users(id)
+- `tenant_id` uuid NOT NULL REFERENCES tenants(id)
+- `key` text NOT NULL
+- `on_date` date NOT NULL
+- `created_at` timestamptz NOT NULL DEFAULT now()
+
+Изменения существующих таблиц:
+
+- `tenants`: is_training boolean NOT NULL DEFAULT false
+- `tenants`: training_owner_id uuid REFERENCES users(id)
+

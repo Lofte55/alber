@@ -8,7 +8,7 @@
 svh-platform/
 ├─ api/index.js              Vercel-функция: единственная точка входа API на проде
 ├─ server/
-│  ├─ migrations/            SQL-схема: 001_init (A), 002_rail_bookings (B), 003_svh (C), 004 админка, 005 площадь, 006 финансы (D), 007 отчёты (E), 008 кабинет клиента (F)
+│  ├─ migrations/            SQL-схема: 001_init (A), 002_rail_bookings (B), 003_svh (C), 004 админка, 005 площадь, 006 финансы (D), 007 отчёты (E), 008 кабинет клиента (F), 009 онбординг и учебный объект
 │  ├─ src/
 │  │  ├─ runtime.ts          ленивая инициализация: секрет → база → миграции → демо-данные → app
 │  │  ├─ index.ts            локальный/VPS-сервер (порт API_PORT, в prod раздаёт dist/)
@@ -38,6 +38,7 @@ svh-platform/
 │  │     ├─ reports.ts       отчёты (версии, Excel), очередь проблем, рабочий стол
 │  │     ├─ finance.ts       финансы: договоры, тарифы, журнал услуг, начисления, неустойки, сверки, счета, оплаты, долги
 │  │     ├─ client-portal.ts доступы клиентов в кабинет (карточка клиента), заявки клиентов — сторона предприятия
+│  │     ├─ guide.ts         онбординг: задачи дня по регламенту, первые шаги, тур, прогресс «Пройти вместе»
 │  │     └─ portal.ts        внешний API кабинета клиента /api/portal/:memberId/*
 │  └─ test/                  access, rail, svh, e2e, platform, analytics, finance, reports, portal (node:test, in-memory Postgres)
 ├─ web/
@@ -52,6 +53,7 @@ svh-platform/
 │     ├─ i18n.ts             тексты и подписи статусов
 │     ├─ styles.css          дизайн-система ALBER
 │     ├─ viz.tsx             графики: Meter, TrackSchema, TrendChart, DailyBars, BarList, WeekGrid
+│     ├─ guide.tsx           онбординг и навигация: «+ Новое», задачи дня, первые шаги, тур, «Пройти вместе», учебный объект, нижняя панель
 │     └─ pages/              экраны (см. ниже)
 ├─ landing/                  лендинг ALBER: build.py → ALBER-site.zip (Python)
 ├─ alber-brand/              бренд-материалы
@@ -117,6 +119,8 @@ svh-platform/
 | Запись в журнал | `audit()` в `services.ts`; подписи действий — `AUDIT_LABEL` в `pages/directory.tsx` | отказы пишутся вне транзакции |
 | Текст или подпись статуса | `web/src/i18n.ts` | |
 | Цвет, шрифт, отступы | `web/src/styles.css` (токены `--ui-*`) | сверить с `DESIGN.md` |
+| Частое действие роли («Новое», поиск, нижняя панель) | `useQuickActions` в `web/src/guide.tsx` | форма должна открываться по `?new=1` |
+| Задача дня, первый шаг, сценарий «Пройти вместе», шаг тура | см. таблицу «Как добавить» в `ONBOARDING.md` | цель подсветки — атрибут `data-tour` |
 | Пункт меню | `web/src/shell.tsx` (массив навигации) + маршрут в `main.tsx` | условие `show` — по правам; новый корневой путь — ещё и `rewrites` в `vercel.json` |
 | Переменная окружения | `server/src/config.ts` | добавить в `DEPLOY.md` и на Vercel |
 | Хранение файлов | `server/src/storage.ts` | |

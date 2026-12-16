@@ -331,7 +331,7 @@ function Reconciliations() {
     <div className="card">
       <div className="row gap-8 wrap" style={{ padding: 16, borderBottom: '1px solid var(--ui-border)', justifyContent: 'space-between' }}>
         <span className="small muted">Разовые клиенты — по готовым начислениям; постоянные — 15-го и в последний день месяца (по договору).</span>
-        {can('charge.approve', 'invoice.record') && <div className="row gap-8"><Button size="sm" icon={<Plus />} onClick={() => setManual(true)}>Сверка за период</Button><Button size="sm" variant="primary" icon={<RefreshCw />} loading={run.isPending} onClick={() => run.mutate()}>Сформировать на сегодня</Button></div>}
+        {can('charge.approve', 'invoice.record') && <div className="row gap-8"><Button size="sm" icon={<Plus />} onClick={() => setManual(true)} data-tour="rec-new">Сверка за период</Button><Button size="sm" variant="primary" icon={<RefreshCw />} loading={run.isPending} onClick={() => run.mutate()}>Сформировать на сегодня</Button></div>}
       </div>
       {q.isPending ? <TableSkeleton /> : q.isError ? <ErrorState error={q.error} /> : q.data.items.length === 0 ? <EmptyState icon={<Scale size={22} />} title="Сверок нет" text="Сначала утвердите начисления." /> : (
         <div className="table-wrap"><table className="table table-cards">

@@ -98,7 +98,7 @@ export async function sendInviteMail(q: Q, tenantId: string, email: string, toke
 
 // ── Контекст членства: права и scope считаются на сервере для каждого запроса ──
 export interface MemberCtx {
-  tenant: { id: string; name: string; status: string; timezone: string; onboarding_step: number; onboarding_completed_at: string | null };
+  tenant: { id: string; name: string; status: string; timezone: string; onboarding_step: number; onboarding_completed_at: string | null; is_training?: boolean };
   membershipId: string;
   userId: string;
   roles: { id: string; key: string; name: string }[];
@@ -124,7 +124,7 @@ export async function queuePasswordReset(q: Q, user: { id: string; email: string
 export async function loadMemberCtx(q: Q, userId: string, tenantId: string): Promise<MemberCtx | null> {
   if (!/^[0-9a-f-]{36}$/i.test(tenantId)) return null;
   const m = await q.one<any>(
-    `SELECT m.id, m.all_sites, t.id AS tid, t.name, t.status, t.timezone, t.onboarding_step, t.onboarding_completed_at
+    `SELECT m.id, m.all_sites, t.id AS tid, t.name, t.status, t.timezone, t.onboarding_step, t.onboarding_completed_at, t.is_training
        FROM memberships m JOIN tenants t ON t.id=m.tenant_id
       WHERE m.user_id=$1 AND m.tenant_id=$2 AND m.status='ACTIVE'`,
     [userId, tenantId],
@@ -143,7 +143,7 @@ export async function loadMemberCtx(q: Q, userId: string, tenantId: string): Pro
     ? (await q.query<{ id: string }>('SELECT id FROM sites WHERE tenant_id=$1', [tenantId])).map((r) => r.id)
     : (await q.query<{ site_id: string }>('SELECT site_id FROM membership_sites WHERE membership_id=$1', [m.id])).map((r) => r.site_id);
   return {
-    tenant: { id: m.tid, name: m.name, status: m.status, timezone: m.timezone, onboarding_step: m.onboarding_step, onboarding_completed_at: m.onboarding_completed_at },
+    tenant: { id: m.tid, name: m.name, status: m.status, timezone: m.timezone, onboarding_step: m.onboarding_step, onboarding_completed_at: m.onboarding_completed_at, is_training: m.is_training },
     membershipId: m.id, userId, roles, perms, allSites: m.all_sites, siteIds,
     isOwner: roles.some((r) => r.key === 'owner'),
   };

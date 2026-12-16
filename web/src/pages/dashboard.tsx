@@ -7,6 +7,7 @@ import { useMe, logout } from '../auth';
 import { useWs } from '../shell';
 import { DashboardOccupancy } from './occupancy';
 import { Workdesk } from './reports';
+import { FirstSteps, TodayTasks } from '../guide';
 import { Alert, Button, Chip, EmptyState, ErrorState, Input, OkChip, PageHeader, PageSkeleton, Skeleton, useToast, cx } from '../ui';
 import { t, fmtDateTime, fmtNum, plural } from '../i18n';
 
@@ -44,6 +45,8 @@ export function DashboardPage() {
               ? <Alert tone="warn" title="Настройка предприятия не завершена" action={<Link to={`${base}/onboarding`} className="btn btn-sm btn-secondary">Продолжить<ArrowRight /></Link>}>Операционные функции станут доступны после заполнения обязательных справочников.</Alert>
               : <Alert tone="info">Администратор ещё настраивает предприятие. Часть разделов появится позже.</Alert>
           )}
+          <FirstSteps />
+          <TodayTasks />
           <section className="grid grid-4" aria-label="Показатели">
             <Link to={`${base}/settings/sites`} className="card metric">
               <span className="metric-label"><MapPin />Объекты</span>
@@ -118,13 +121,6 @@ export function DashboardPage() {
                   </div>
                 );
               })}
-              {can('finance.read', 'report.read') && (
-                <div className="card card-pad row gap-12">
-                  <div className="empty-icon" style={{ width: 44, height: 44, borderRadius: 14 }}><Wallet size={20} /></div>
-                  <div className="flex-1"><div className="card-title">Финансы и отчёты</div><div className="card-sub">Начислено, выставлено, получено, долги, утренний и вечерний отчёты — этапы D и E.</div></div>
-                  <ChartColumn size={18} className="fog" />
-                </div>
-              )}
             </section>
             <section className="card">
               <div className="card-head"><div><div className="card-title">Готовность к работе</div><div className="card-sub">{q.data.checklist.filter((c: any) => c.done).length} из {q.data.checklist.length}</div></div></div>

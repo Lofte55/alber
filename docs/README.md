@@ -17,6 +17,9 @@
 | Выкладка, переменные, база, файлы | [DEPLOY.md](DEPLOY.md) |
 | Что-то сломалось | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | Инструкция для сотрудников по ролям | [USER_GUIDE.md](USER_GUIDE.md) |
+| Онбординг: тур, первые шаги, задачи дня, «Пройти вместе», учебный объект | [ONBOARDING.md](ONBOARDING.md) |
+| Принципы интерфейса — чтобы сотрудник не искал | [UX.md](UX.md) |
+| Загрузка рабочей базы из Excel (план, что нужно от пилота) | [IMPORT.md](IMPORT.md) |
 | Что дальше, ограничения, решения владельца | [ROADMAP.md](ROADMAP.md) |
 | История изменений | [CHANGELOG.md](CHANGELOG.md) |
 | Дизайн-система (цвета, шрифт, формы) | [../DESIGN.md](../DESIGN.md) |

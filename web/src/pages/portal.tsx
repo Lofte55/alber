@@ -129,6 +129,7 @@ export function PortalHomePage() {
   return (
     <div className="page">
       <PageHeader title={<>Здравствуйте, <em>{ctx.clientName}</em></>} sub="Статусы грузов и вагонов ведёт предприятие. Подтверждение таможенного выпуска, оплаты и подачи вагона делает только оно — здесь вы видите результат и подаёте заявки." />
+      <PortalWelcome />
       <Loading q={q}>{() => {
         const d = q.data;
         return (
@@ -175,6 +176,36 @@ export function PortalHomePage() {
     </div>
   );
 }
+/** Короткое знакомство с кабинетом клиента: показывается при первом входе, можно скрыть и открыть снова. */
+function PortalWelcome() {
+  const { ctx, can, base } = useP();
+  const key = `portal-welcome:${ctx.memberId}`;
+  const [open, setOpen] = useState(() => !localStorage.getItem(key));
+  if (!open) return <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => { localStorage.removeItem(key); setOpen(true); }}>Как пользоваться кабинетом</button>;
+  const items = [
+    can('portal.cargo') && { icon: <Boxes size={18} />, title: 'Грузы и вагоны', text: 'Статус словами и что нужно от вас — например, какие документы донести.', to: '/cargo' },
+    can('portal.requests') && { icon: <ClipboardList size={18} />, title: 'Заявки', text: 'Подача вагонов, бронь места, услуга. Предприятие подтвердит — придёт уведомление.', to: '/requests' },
+    can('portal.finance') && { icon: <Wallet size={18} />, title: 'Счета и сверки', text: 'Остаток к оплате, сроки и сверки — согласовать можно прямо здесь.', to: '/finance' },
+    can('portal.documents') && { icon: <FileText size={18} />, title: 'Документы', text: 'Акты и договоры, которые предприятие вам открыло.', to: '/documents' },
+  ].filter(Boolean) as { icon: ReactNode; title: string; text: string; to: string }[];
+  return (
+    <div className="card first-steps">
+      <div className="card-head">
+        <div><div className="card-title">Как устроен кабинет</div><div className="card-sub">Данные ведёт предприятие — здесь вы видите их сразу, без звонков</div></div>
+        <Button size="sm" variant="ghost" onClick={() => { localStorage.setItem(key, '1'); setOpen(false); }}>Понятно</Button>
+      </div>
+      <div className="grid grid-2" style={{ padding: '0 20px 20px' }}>
+        {items.map((i) => (
+          <Link key={i.to} to={`${base}${i.to}`} className="doc-row" style={{ color: 'inherit', textDecoration: 'none', borderBottom: 0 }}>
+            <span className="fs-badge" style={{ width: 32, height: 32 }}>{i.icon}</span>
+            <span className="stack gap-4"><strong className="small">{i.title}</strong><span className="xs fog">{i.text}</span></span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function M({ to, label, value, foot, tone }: { to: string; label: string; value: ReactNode; foot?: string; tone?: 'err' }) {
   const { base } = useP();
   return (
