@@ -117,7 +117,7 @@ svh-platform/
 | Запись в журнал | `audit()` в `services.ts`; подписи действий — `AUDIT_LABEL` в `pages/directory.tsx` | отказы пишутся вне транзакции |
 | Текст или подпись статуса | `web/src/i18n.ts` | |
 | Цвет, шрифт, отступы | `web/src/styles.css` (токены `--ui-*`) | сверить с `DESIGN.md` |
-| Пункт меню | `web/src/shell.tsx` (массив навигации) + маршрут в `main.tsx` | условие `show` — по правам |
+| Пункт меню | `web/src/shell.tsx` (массив навигации) + маршрут в `main.tsx` | условие `show` — по правам; новый корневой путь — ещё и `rewrites` в `vercel.json` |
 | Переменная окружения | `server/src/config.ts` | добавить в `DEPLOY.md` и на Vercel |
 | Хранение файлов | `server/src/storage.ts` | |
 | Лендинг | `landing/*.html`, `landing/build.py` → `npm run build:landing` | `python3 landing/verify.py` |
