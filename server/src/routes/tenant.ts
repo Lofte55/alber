@@ -14,6 +14,7 @@ import { svhRoutes, svhOverview } from './svh.ts';
 import { buildAnalytics } from '../analytics.ts';
 import { financeRoutes } from './finance.ts';
 import { reportRoutes } from './reports.ts';
+import { clientPortalRoutes } from './client-portal.ts';
 
 export const tenantRoutes = new Hono<Env>();
 const tid = (c: C) => c.get('ctx').tenant.id;
@@ -46,7 +47,7 @@ tenantRoutes.get('/context', async (c) => {
   );
   const modules = MODULES.filter((m) => sites.some((s) => s.is_active && s.modules.includes(m)));
   await db.query('UPDATE memberships SET last_used_at=now() WHERE id=$1', [ctx.membershipId]);
-  const unread = await db.one<any>('SELECT count(*)::int AS n FROM notifications WHERE tenant_id=$1 AND user_id=$2 AND read_at IS NULL', [ctx.tenant.id, ctx.userId]);
+  const unread = await db.one<any>(`SELECT count(*)::int AS n FROM notifications WHERE tenant_id=$1 AND user_id=$2 AND read_at IS NULL AND kind NOT LIKE 'PORTAL%'`, [ctx.tenant.id, ctx.userId]);
   return c.json({
     tenant: t, roles: ctx.roles, permissions: [...ctx.perms], allSites: ctx.allSites, sites, modules,
     isOwner: ctx.isOwner, unreadNotifications: unread.n, support: ctx.support ?? null,
@@ -645,7 +646,7 @@ tenantRoutes.get('/audit', async (c) => {
 // ── Уведомления ──
 tenantRoutes.get('/notifications', async (c) => {
   const items = await c.get('db').query(
-    'SELECT id, kind, title, body, link, read_at, created_at FROM notifications WHERE tenant_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT 100', [tid(c), me(c)]);
+    `SELECT id, kind, title, body, link, read_at, created_at FROM notifications WHERE tenant_id=$1 AND user_id=$2 AND kind NOT LIKE 'PORTAL%' ORDER BY created_at DESC LIMIT 100`, [tid(c), me(c)]);
   return c.json({ items });
 });
 tenantRoutes.post('/notifications/read', async (c) => {
@@ -687,6 +688,7 @@ tenantRoutes.get('/analytics', async (c) => {
 tenantRoutes.route('/documents', documentRoutes);
 tenantRoutes.route('/finance', financeRoutes);
 tenantRoutes.route('/', reportRoutes);
+tenantRoutes.route('/', clientPortalRoutes);
 tenantRoutes.route('/rail', railRoutes);
 tenantRoutes.route('/bookings', bookingRoutes);
 tenantRoutes.route('/svh', svhRoutes);

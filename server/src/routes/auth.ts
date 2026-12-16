@@ -10,6 +10,7 @@ import { audit, queueMail, notify, loadMemberCtx, queuePasswordReset } from '../
 import { needsMfa, MODULES } from '../rbac.ts';
 import { config } from '../config.ts';
 import type { Q } from '../db.ts';
+import { portalsOf, PORTAL_PERMISSIONS } from '../portal.ts';
 
 export const authRoutes = new Hono<Env>();
 
@@ -59,7 +60,9 @@ authRoutes.get('/me', async (c) => {
   const session = c.get('session')!;
   const mfaPending = config.mfaRequired && user.mfa_enabled && !session.mfa_passed;
   let workspaces: any[] = [];
+  let portals: any[] = [];
   if (!mfaPending) {
+    portals = (await portalsOf(db, user.id)).map((p) => ({ id: p.id, tenantId: p.tenant_id, tenantName: p.tenant_name, clientName: p.client_name, perms: p.perms, lastUsedAt: p.last_used_at }));
     const rows = await db.query<any>(
       `SELECT t.id, t.name, t.status, t.city, m.last_used_at, t.onboarding_completed_at
          FROM memberships m JOIN tenants t ON t.id=m.tenant_id
@@ -83,6 +86,7 @@ authRoutes.get('/me', async (c) => {
     mfaPending,
     mfaSetupRequired: config.mfaRequired && !user.mfa_enabled && (user.is_platform_admin || workspaces.some((w) => w.mfaRequired)),
     workspaces,
+    portals,
   });
 });
 
@@ -293,4 +297,76 @@ authRoutes.post('/connect-requests', async (c) => {
     [body.companyName, body.partyType, body.identifier || null, body.city, body.contactName, body.email, body.phone, body.modules, body.comment ?? null],
   );
   return c.json({ ok: true });
+});
+
+// ── Приглашения в кабинет клиента (этап F) ──
+async function findClientInvitation(q: Q, token: string) {
+  return q.one<any>(
+    `SELECT i.*, t.name AS tenant_name, t.status AS tenant_status, cl.legal_name AS client_name, cl.is_active AS client_active
+       FROM client_invitations i JOIN tenants t ON t.id=i.tenant_id JOIN clients cl ON cl.id=i.client_id WHERE i.token_hash=$1`, [sha256(token)]);
+}
+function clientInvitationState(i: any): 'VALID' | 'EXPIRED' | 'REVOKED' | 'ACCEPTED' {
+  if (i.accepted_at) return 'ACCEPTED';
+  if (i.revoked_at || i.tenant_status !== 'ACTIVE' || !i.client_active) return 'REVOKED';
+  if (new Date(i.expires_at) < new Date()) return 'EXPIRED';
+  return 'VALID';
+}
+
+authRoutes.get('/client-invitations/:token', async (c) => {
+  const db = c.get('db');
+  rateLimit(`cinv:ip:${c.get('ip')}`, 60, 15 * 60_000);
+  const i = await findClientInvitation(db, c.req.param('token'));
+  if (!i) return c.json({ state: 'INVALID' });
+  const state = clientInvitationState(i);
+  if (state !== 'VALID') return c.json({ state });
+  const userExists = !!(await db.one('SELECT 1 FROM users WHERE lower(email)=$1', [i.email]));
+  return c.json({ state, tenantName: i.tenant_name, clientName: i.client_name, email: i.email, name: i.name,
+    perms: (i.perms as string[]).map((p) => (PORTAL_PERMISSIONS as Record<string, string>)[p] ?? p), userExists });
+});
+
+authRoutes.post('/client-invitations/:token/accept', async (c) => {
+  const db = c.get('db');
+  const body = z.object({ name: z.string().trim().min(2).max(120).optional(), password: z.string().max(200).optional(), acceptTerms: z.literal(true) }).parse(await c.req.json());
+  rateLimit(`cinv:accept:${c.get('ip')}`, 20, 15 * 60_000);
+  const result = await db.tx(async (q) => {
+    const i = await q.one<any>(
+      `SELECT i.*, t.status AS tenant_status, cl.is_active AS client_active FROM client_invitations i JOIN tenants t ON t.id=i.tenant_id JOIN clients cl ON cl.id=i.client_id
+        WHERE i.token_hash=$1 FOR UPDATE OF i`, [sha256(c.req.param('token'))]);
+    if (!i) throw bad('INVITE_INVALID', 'Приглашение не найдено');
+    const state = clientInvitationState(i);
+    if (state === 'ACCEPTED') throw bad('INVITE_ACCEPTED', 'Приглашение уже использовано. Войдите в аккаунт.');
+    if (state === 'EXPIRED') throw bad('INVITE_EXPIRED', 'Срок приглашения истёк. Попросите отправить новое.');
+    if (state === 'REVOKED') throw bad('INVITE_REVOKED', 'Приглашение отозвано');
+    let user = await q.one<any>('SELECT id FROM users WHERE lower(email)=$1', [i.email]);
+    let newSession = false;
+    if (user) {
+      // Как и у сотрудников: существующий аккаунт привязывается только после входа в него
+      const me = c.get('user');
+      if (!me || me.id !== user.id) throw new AppError(409, 'LOGIN_REQUIRED', 'Аккаунт с этим email уже есть. Войдите в него, чтобы принять приглашение.');
+      await q.query('UPDATE users SET email_verified_at=coalesce(email_verified_at, now()) WHERE id=$1', [user.id]);
+    } else {
+      if (!body.name) throw bad('VALIDATION', 'Укажите имя');
+      const problem = passwordProblem(body.password ?? '');
+      if (problem) throw bad('WEAK_PASSWORD', problem);
+      user = await q.one<any>(`INSERT INTO users (email, name, password_hash, email_verified_at) VALUES ($1,$2,$3, now()) RETURNING id`, [i.email, body.name, await hashPassword(body.password!)]);
+      newSession = true;
+    }
+    const existing = await q.one<any>('SELECT id, status FROM client_members WHERE client_id=$1 AND user_id=$2', [i.client_id, user.id]);
+    let memberId: string;
+    if (existing) {
+      if (existing.status === 'ACTIVE') throw new AppError(409, 'ALREADY_MEMBER', 'У вас уже есть доступ в этот кабинет');
+      await q.query(`UPDATE client_members SET status='ACTIVE', perms=$2, revoked_at=NULL, revoked_by=NULL, invited_by=$3 WHERE id=$1`, [existing.id, i.perms, i.invited_by]);
+      memberId = existing.id;
+    } else {
+      memberId = (await q.one<any>('INSERT INTO client_members (tenant_id, client_id, user_id, perms, invited_by) VALUES ($1,$2,$3,$4,$5) RETURNING id', [i.tenant_id, i.client_id, user.id, i.perms, i.invited_by])).id;
+    }
+    await q.query('UPDATE client_invitations SET accepted_at=now() WHERE id=$1', [i.id]);
+    await audit(q, { tenantId: i.tenant_id, actor: user.id, action: 'portal.invitation_accepted', entityType: 'client', entityId: i.client_id, changes: { memberId }, ip: c.get('ip') });
+    if (i.invited_by && i.invited_from === 'STAFF') {
+      await notify(q, { tenantId: i.tenant_id, userId: i.invited_by, kind: 'TEAM', title: `${body.name ?? i.email} вошёл(ла) в кабинет клиента`, link: `/clients/${i.client_id}`, dedupeKey: `cinv-accepted:${i.id}` });
+    }
+    if (newSession) await startSession(c, q, user.id);
+    return { memberId };
+  });
+  return c.json({ ok: true, ...result });
 });

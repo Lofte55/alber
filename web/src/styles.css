@@ -419,3 +419,30 @@ a.bl-row:hover .bl-label { color: var(--ui-accent-ink); }
   .report-section { break-inside: auto; }
   body { background: #fff !important; }
 }
+
+/* ── Этап F: кабинет клиента /portal — отдельная раскладка: шапка + вкладки, без бокового меню ── */
+.portal { min-height: 100vh; background: var(--ui-surface); }
+.portal-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 28px; background: rgba(255,255,255,.92); backdrop-filter: saturate(1.4) blur(10px); }
+.portal-who { display: flex; flex-direction: column; min-width: 0; padding-left: 16px; border-left: 1px solid var(--ui-border); }
+.portal-who > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portal-nav { position: sticky; top: 64px; z-index: 29; display: flex; gap: 4px; padding: 0 28px; border-bottom: 1px solid var(--ui-border); background: rgba(255,255,255,.92); backdrop-filter: blur(10px); overflow-x: auto; scrollbar-width: none; }
+.portal-nav::-webkit-scrollbar { display: none; }
+.portal-tab { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; color: var(--ui-muted); font-weight: 650; font-size: 14px; text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+.portal-tab svg { width: 17px; height: 17px; }
+.portal-tab:hover { color: var(--ui-text); }
+.portal-tab.active { color: var(--ui-text); border-bottom-color: var(--ui-accent, #ff5800); }
+.portal-main { padding-bottom: 40px; }
+.portal-action { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--warn-bg); color: var(--warn-fg); font-weight: 650; text-decoration: none; }
+.portal-timeline { list-style: none; margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 14px; border-left: 2px solid var(--ui-border); }
+.portal-timeline li { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.portal-timeline li::before { content: ''; position: absolute; left: -25px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--ui-surface); border: 2px solid var(--ui-accent, #ff5800); }
+.doc-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ui-border); }
+.doc-row:last-child { border-bottom: 0; }
+.tag-on { background: var(--ui-text); color: #fff; }
+.fw-strong { font-weight: 700; }
+@media (max-width: 768px) {
+  .portal-top { padding: 0 16px; gap: 10px; }
+  .portal-who { padding-left: 10px; }
+  .portal-nav { padding: 0 8px; }
+  .doc-row { flex-wrap: wrap; }
+}

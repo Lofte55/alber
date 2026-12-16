@@ -26,6 +26,8 @@
 | GET | `/api/auth/invitations/:token` | — |
 | POST | `/api/auth/invitations/:token/accept` | — |
 | POST | `/api/auth/connect-requests` | — |
+| GET | `/api/auth/client-invitations/:token` | — |
+| POST | `/api/auth/client-invitations/:token/accept` | — |
 
 ## Администратор платформы (нужна MFA)
 
@@ -107,6 +109,7 @@
 | GET | `/api/t/:tenantId/documents` | document.read |
 | POST | `/api/t/:tenantId/documents` | document.upload, client.manage, svh.receive |
 | POST | `/api/t/:tenantId/documents/:id/link` | document.read |
+| POST | `/api/t/:tenantId/documents/:id/client-visible` | document.upload, client.manage |
 
 ## Скачивание по подписанной ссылке
 
@@ -234,6 +237,51 @@
 | POST | `/api/t/:tenantId/problems/:id/:cmd` | —<br>команды: assign, start, note, dismiss |
 | GET | `/api/t/:tenantId/workdesk` | — |
 
+## Этап F — доступы клиентов в кабинет и заявки клиентов (сторона предприятия)
+
+Файл: `server/src/routes/client-portal.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/t/:tenantId/clients/:id/portal` | client.read |
+| POST | `/api/t/:tenantId/clients/:id/portal/invite` | client.manage |
+| PUT | `/api/t/:tenantId/clients/:id/portal/members/:mid` | client.manage |
+| POST | `/api/t/:tenantId/clients/:id/portal/members/:mid/revoke` | client.manage |
+| POST | `/api/t/:tenantId/clients/:id/portal/invitations/:iid/revoke` | client.manage |
+| GET | `/api/t/:tenantId/client-requests` | — |
+| GET | `/api/t/:tenantId/client-requests/:id` | — |
+| POST | `/api/t/:tenantId/client-requests/:id/:cmd{review|accept|reject}` | booking.create, rail.reconcile, rail.confirm_event<br>команды: perm→portal.requests, action→booking.created, perm→portal.requests |
+
+## Этап F — кабинет клиента (внешний API; доступ по client_members и правам portal.*)
+
+Файл: `server/src/routes/portal.ts`
+
+| Метод | Путь | Права/команды |
+|---|---|---|
+| GET | `/api/portal/:memberId/context` | — |
+| GET | `/api/portal/:memberId/home` | — |
+| GET | `/api/portal/:memberId/cargo` | — |
+| GET | `/api/portal/:memberId/cargo/:id` | — |
+| GET | `/api/portal/:memberId/wagons` | — |
+| GET | `/api/portal/:memberId/wagons/:id` | — |
+| GET | `/api/portal/:memberId/bookings` | — |
+| GET | `/api/portal/:memberId/requests` | — |
+| POST | `/api/portal/:memberId/requests` | — |
+| POST | `/api/portal/:memberId/requests/:id/cancel` | — |
+| POST | `/api/portal/:memberId/requests/:id/files` | — |
+| GET | `/api/portal/:memberId/documents` | — |
+| POST | `/api/portal/:memberId/documents/:id/link` | — |
+| GET | `/api/portal/:memberId/finance` | — |
+| GET | `/api/portal/:memberId/reconciliations/:id` | — |
+| POST | `/api/portal/:memberId/reconciliations/:id/:cmd{agree|dispute}` | —<br>команды: dispute, agree |
+| GET | `/api/portal/:memberId/team` | — |
+| POST | `/api/portal/:memberId/team/invite` | — |
+| PUT | `/api/portal/:memberId/team/:id` | — |
+| POST | `/api/portal/:memberId/team/:id/revoke` | — |
+| POST | `/api/portal/:memberId/team/invitations/:id/revoke` | — |
+| GET | `/api/portal/:memberId/notifications` | — |
+| POST | `/api/portal/:memberId/notifications/read` | — |
+
 Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
 
-Всего маршрутов: 160.
+Всего маршрутов: 194.

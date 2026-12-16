@@ -5,11 +5,13 @@ import { api, queryClient } from './api';
 import { PageSkeleton } from './ui';
 
 export interface Workspace { id: string; name: string; status: string; city: string | null; roles: string[]; sites: string[]; modules: string[]; mfaRequired: boolean; lastUsedAt: string | null }
+export interface Portal { id: string; tenantId: string; tenantName: string; clientName: string; perms: string[]; lastUsedAt: string | null }
 export interface Me {
   user: { id: string; email: string; name: string; isPlatformAdmin: boolean; mfaEnabled: boolean } | null;
   mfaPending?: boolean;
   mfaSetupRequired?: boolean;
   workspaces?: Workspace[];
+  portals?: Portal[];
 }
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/auth/me'), staleTime: 60_000 });
@@ -18,7 +20,7 @@ export const refreshMe = () => queryClient.invalidateQueries({ queryKey: ['me'] 
 /** returnTo — только внутренние маршруты (повторно проверяется и на сервере). */
 export function safeReturnTo(v: string | null | undefined): string | null {
   if (!v || !v.startsWith('/') || v.startsWith('//') || v.includes('\\')) return null;
-  return /^\/(app|select-workspace|platform-admin)(\/|$|\?)/.test(v) ? v : null;
+  return /^\/(app|select-workspace|platform-admin|portal)(\/|$|\?)/.test(v) ? v : null;
 }
 
 /** Куда вести пользователя после входа. */
@@ -29,8 +31,11 @@ export function nextRoute(me: Me, returnTo?: string | null): string {
   const safe = safeReturnTo(returnTo);
   if (safe) return safe;
   const ws = me.workspaces ?? [];
-  if (ws.length === 1) return `/app/${ws[0].id}/dashboard`;
-  if (ws.length > 1) return '/select-workspace';
+  const portals = me.portals ?? [];
+  // Сотрудник одного предприятия без кабинетов клиента — сразу в работу; клиент одного кабинета — в кабинет
+  if (ws.length === 1 && !portals.length) return `/app/${ws[0].id}/dashboard`;
+  if (!ws.length && portals.length === 1) return `/portal/${portals[0].id}`;
+  if (ws.length + portals.length > 1) return '/select-workspace';
   return me.user.isPlatformAdmin ? '/platform-admin' : '/no-access';
 }
 

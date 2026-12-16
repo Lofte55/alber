@@ -103,6 +103,6 @@ export const normIdent = (s?: string | null) => (s ? s.replace(/[^0-9A-Za-zА-Я
 export function safeReturnTo(v: unknown): string | null {
   if (typeof v !== 'string') return null;
   if (!v.startsWith('/') || v.startsWith('//') || v.includes('\\') || /[\r\n]/.test(v)) return null;
-  if (!/^\/(app|select-workspace|platform-admin)(\/|$|\?)/.test(v)) return null;
+  if (!/^\/(app|select-workspace|platform-admin|portal)(\/|$|\?)/.test(v)) return null;
   return v;
 }

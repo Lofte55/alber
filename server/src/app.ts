@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth.ts';
 import { tenantRoutes } from './routes/tenant.ts';
 import { platformRoutes } from './routes/platform.ts';
 import { fileRoutes } from './routes/files.ts';
+import { portalRoutes } from './routes/portal.ts';
 
 export interface SessionUser {
   id: string; email: string; name: string; is_platform_admin: boolean; mfa_enabled: boolean; email_verified: boolean;
@@ -133,6 +134,8 @@ export function createApp(db: Db) {
   app.route('/api/t/:tenantId', tenantRoutes);
   app.route('/api/platform', platformRoutes);
   app.route('/api/files', fileRoutes);
+  // Кабинет клиента: отдельный внешний API и отдельный контекст доступа (client_members), /api/t/* клиенту закрыт
+  app.route('/api/portal', portalRoutes as any);
 
   // Исходящая почта: в dev — всем; в демо на Vercel (DEMO_MAILBOX=1, пока нет SMTP) — только админу платформы с MFA.
   if (!config.isProd || config.demoMailbox) {

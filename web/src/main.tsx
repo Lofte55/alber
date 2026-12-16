@@ -17,6 +17,11 @@ import { RailOverviewPage, WagonsPage, WagonCardPage, RequestsPage, CensusListPa
 import { BookingsPage } from './pages/bookings';
 import { FinancePage } from './pages/finance';
 import { ReportsPage, ProblemsPage } from './pages/reports';
+import { ClientRequestsPage } from './pages/client-requests';
+import {
+  PortalIndex, PortalLayout, PortalHomePage, PortalCargoPage, PortalCargoCardPage, PortalWagonsPage, PortalBookingsPage, PortalRequestsPage,
+  PortalDocumentsPage, PortalFinancePage, PortalTeamPage, PortalNotificationsPage, PortalInvitePage,
+} from './pages/portal';
 import { SvhOverviewPage, NewArrivalPage, ArrivalCardPage, ConsignmentCardPage } from './pages/svh';
 
 function Home() {
@@ -38,6 +43,25 @@ const router = createBrowserRouter([
   { path: '/reset-password/:token', element: <ResetPage /> },
   { path: '/invite/:token', element: <InvitePage /> },
   { path: '/mfa', element: <MfaPage /> },
+  // Этап F: кабинет клиента — отдельная раскладка и отдельный API; внутренний /app клиенту не открывается
+  { path: '/portal/invite/:token', element: <PortalInvitePage /> },
+  { path: '/portal', element: guard(<PortalIndex />) },
+  {
+    path: '/portal/:memberId', element: guard(<PortalLayout />), errorElement: <RouteError />,
+    children: [
+      { index: true, element: <PortalHomePage /> },
+      { path: 'cargo', element: <PortalCargoPage /> },
+      { path: 'cargo/:id', element: <PortalCargoCardPage /> },
+      { path: 'wagons', element: <PortalWagonsPage /> },
+      { path: 'bookings', element: <PortalBookingsPage /> },
+      { path: 'requests', element: <PortalRequestsPage /> },
+      { path: 'documents', element: <PortalDocumentsPage /> },
+      { path: 'finance', element: <PortalFinancePage /> },
+      { path: 'team', element: <PortalTeamPage /> },
+      { path: 'notifications', element: <PortalNotificationsPage /> },
+      { path: '*', element: <PortalHomePage /> },
+    ],
+  },
   { path: '/select-workspace', element: guard(<SelectWorkspacePage />) },
   { path: '/no-access', element: guard(<NoAccessPage />) },
   {
@@ -66,6 +90,7 @@ const router = createBrowserRouter([
       { path: 'clients', element: <ClientsPage /> },
       { path: 'clients/:id', element: <ClientCardPage /> },
       { path: 'brokers', element: <BrokersPage /> },
+      { path: 'client-requests', element: <ClientRequestsPage /> },
       { path: 'audit', element: <AuditPage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'module/:module', element: <ModuleStubPage /> },

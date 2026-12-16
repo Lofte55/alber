@@ -6,15 +6,18 @@ import { bad, notFound, sha256, sign } from '../lib.ts';
 import { audit, requirePerm } from '../services.ts';
 import { config } from '../config.ts';
 import { putFile } from '../storage.ts';
+import { notifyClient } from '../portal.ts';
 
 /** Документы: приватное хранилище, проверка сигнатуры файла, короткоживущие подписанные ссылки. */
 export const documentRoutes = new Hono<Env>();
 
-const ENTITY_TYPES = ['client', 'broker', 'legal_entity', 'site', 'svh_arrival', 'svh_consignment'] as const;
+const ENTITY_TYPES = ['client', 'broker', 'legal_entity', 'site', 'svh_arrival', 'svh_consignment', 'portal_request'] as const;
+/** Файлы этих сущностей можно открыть клиенту в кабинете (явная видимость). Прибытие не открывается: в машине бывают чужие партии. */
+const CLIENT_SHAREABLE = ['client', 'svh_consignment'];
 const DOC_TYPES = ['POWER_OF_ATTORNEY', 'CONTRACT', 'REGISTRATION', 'PHOTO_FRONT', 'PHOTO_REAR', 'PHOTO_SEAL', 'SCAN_BEFORE_PRINT', 'SCAN_AFTER_PRINT', 'DT', 'ISSUE_ACT', 'INSPECTION_ACT', 'OTHER'] as const;
 
 /** Тип определяется по содержимому, а не по имени файла. */
-function sniff(buf: Buffer): { mime: string; ext: string } | null {
+export function sniff(buf: Buffer): { mime: string; ext: string } | null {
   if (buf.subarray(0, 5).toString('latin1') === '%PDF-') return { mime: 'application/pdf', ext: 'pdf' };
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
   if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: 'image/png', ext: 'png' };
@@ -28,7 +31,7 @@ function sniff(buf: Buffer): { mime: string; ext: string } | null {
 }
 
 async function entityExists(c: any, type: string, id: string) {
-  const table = { client: 'clients', broker: 'brokers', legal_entity: 'legal_entities', site: 'sites', svh_arrival: 'svh_arrivals', svh_consignment: 'svh_consignments' }[type]!;
+  const table = { client: 'clients', broker: 'brokers', legal_entity: 'legal_entities', site: 'sites', svh_arrival: 'svh_arrivals', svh_consignment: 'svh_consignments', portal_request: 'portal_requests' }[type]!;
   return !!(await c.get('db').one(`SELECT 1 FROM ${table} WHERE tenant_id=$1 AND id=$2`, [c.get('ctx').tenant.id, id]));
 }
 
@@ -36,9 +39,10 @@ documentRoutes.get('/', async (c) => {
   requirePerm(c.get('ctx'), 'document.read');
   const q = z.object({ entityType: z.enum(ENTITY_TYPES), entityId: z.string().uuid() }).parse(c.req.query());
   const items = await c.get('db').query(
-    `SELECT d.id, d.doc_type, d.title, d.doc_number, d.doc_date, d.valid_until, d.original_name, d.mime, d.size_bytes, d.scan_status, d.created_at, u.name AS uploaded_by_name
+    `SELECT d.id, d.doc_type, d.title, d.doc_number, d.doc_date, d.valid_until, d.original_name, d.mime, d.size_bytes, d.scan_status, d.created_at, u.name AS uploaded_by_name, d.client_visible, d.uploaded_by_client,
+            (d.entity_type = ANY($4::text[])) AS shareable
        FROM documents d LEFT JOIN users u ON u.id=d.uploaded_by WHERE d.tenant_id=$1 AND d.entity_type=$2 AND d.entity_id=$3 ORDER BY d.created_at DESC`,
-    [c.get('ctx').tenant.id, q.entityType, q.entityId],
+    [c.get('ctx').tenant.id, q.entityType, q.entityId, CLIENT_SHAREABLE],
   );
   return c.json({ items });
 });
@@ -84,4 +88,25 @@ documentRoutes.post('/:id/link', async (c) => {
   const payload = `${ctx.tenant.id}.${id}.${ctx.userId}.${exp}`;
   await audit(c.get('db'), { tenantId: ctx.tenant.id, actor: ctx.userId, action: 'document.link_issued', entityType: 'document', entityId: id });
   return c.json({ url: `/api/files/${Buffer.from(payload).toString('base64url')}.${sign(payload)}` });
+});
+
+/** PORTAL-05. Открыть или закрыть файл клиенту. Публикация — только явным действием сотрудника, с записью в журнал. */
+documentRoutes.post('/:id/client-visible', async (c) => {
+  const ctx = c.get('ctx');
+  requirePerm(ctx, 'document.upload', 'client.manage');
+  const id = z.string().uuid().parse(c.req.param('id'));
+  const { visible } = z.object({ visible: z.boolean() }).parse(await c.req.json());
+  const db = c.get('db');
+  const d = await db.one<any>('SELECT entity_type, entity_id, title FROM documents WHERE tenant_id=$1 AND id=$2', [ctx.tenant.id, id]);
+  if (!d) throw notFound();
+  if (!CLIENT_SHAREABLE.includes(d.entity_type)) throw bad('NOT_SHAREABLE', 'Этот файл нельзя открыть клиенту: открывают файлы клиента и его партий');
+  await db.tx(async (q) => {
+    await q.query('UPDATE documents SET client_visible=$3, client_visible_by=$4, client_visible_at=now() WHERE tenant_id=$1 AND id=$2', [ctx.tenant.id, id, visible, ctx.userId]);
+    if (visible) {
+      const clientId = d.entity_type === 'client' ? d.entity_id : (await q.one<any>('SELECT client_id FROM svh_consignments WHERE id=$1', [d.entity_id]))?.client_id;
+      if (clientId) await notifyClient(q, { tenantId: ctx.tenant.id, clientId, perm: 'portal.documents', title: `Новый документ: ${d.title}`, link: '/documents', dedupeKey: `doc-shared:${id}` });
+    }
+  });
+  await audit(db, { tenantId: ctx.tenant.id, actor: ctx.userId, action: visible ? 'document.shared_with_client' : 'document.unshared_with_client', entityType: d.entity_type, entityId: d.entity_id, changes: { documentId: id, title: d.title } });
+  return c.json({ ok: true });
 });

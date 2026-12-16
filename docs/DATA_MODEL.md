@@ -1112,3 +1112,73 @@ _Журнал фоновых задач: идемпотентность (run_key
 - `started_at` timestamptz NOT NULL DEFAULT now()
 - `finished_at` timestamptz
 
+## 008_portal.sql
+
+Этап F — кабинет клиента /portal (ТЗ §11, PORTAL-01…07).
+
+### client_members
+
+_его доступ — отдельная связь «пользователь ↔ клиент предприятия» с собственными правами кабинета._
+
+- `id` uuid PRIMARY KEY DEFAULT gen_random_uuid()
+- `tenant_id` uuid NOT NULL REFERENCES tenants(id)
+- `client_id` uuid NOT NULL REFERENCES clients(id)
+- `user_id` uuid NOT NULL REFERENCES users(id)
+- `status` text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','REVOKED'))
+- `perms` text[] NOT NULL
+- `invited_by` uuid REFERENCES users(id)
+- `last_used_at` timestamptz
+- `created_at` timestamptz NOT NULL DEFAULT now()
+- `revoked_at` timestamptz
+- `revoked_by` uuid REFERENCES users(id)
+
+### client_invitations
+
+_его доступ — отдельная связь «пользователь ↔ клиент предприятия» с собственными правами кабинета._
+
+- `id` uuid PRIMARY KEY DEFAULT gen_random_uuid()
+- `tenant_id` uuid NOT NULL REFERENCES tenants(id)
+- `client_id` uuid NOT NULL REFERENCES clients(id)
+- `email` text NOT NULL
+- `name` text
+- `perms` text[] NOT NULL
+- `token_hash` text NOT NULL UNIQUE
+- `expires_at` timestamptz NOT NULL
+- `accepted_at` timestamptz
+- `revoked_at` timestamptz
+- `invited_by` uuid REFERENCES users(id)
+- `invited_from` text NOT NULL DEFAULT 'STAFF' CHECK (invited_from IN ('STAFF','CLIENT'))
+- `created_at` timestamptz NOT NULL DEFAULT now()
+
+### portal_requests
+
+_PORTAL-03. Заявки клиента: запрос, а не факт. Подтверждает и исполняет предприятие._
+
+- `id` uuid PRIMARY KEY DEFAULT gen_random_uuid()
+- `tenant_id` uuid NOT NULL REFERENCES tenants(id)
+- `client_id` uuid NOT NULL REFERENCES clients(id)
+- `site_id` uuid REFERENCES sites(id)
+- `number` text NOT NULL
+- `kind` text NOT NULL CHECK (kind IN ('BOOKING','RAIL_SUPPLY','RAIL_REMOVAL','SERVICE','EXTENSION','PAYMENT_PROOF'))
+- `details` jsonb NOT NULL DEFAULT '{}'
+- `desired_from` date
+- `desired_to` date
+- `comment` text
+- `status` text NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW','IN_REVIEW','ACCEPTED','REJECTED','CANCELLED'))
+- `decision_note` text
+- `decided_by` uuid REFERENCES users(id)
+- `decided_at` timestamptz
+- `linked_type` text
+- `linked_id` uuid
+- `created_by` uuid NOT NULL REFERENCES users(id)
+- `created_at` timestamptz NOT NULL DEFAULT now()
+- `updated_at` timestamptz NOT NULL DEFAULT now()
+- `version` int NOT NULL DEFAULT 1
+
+Изменения существующих таблиц:
+
+- `documents`: client_visible boolean NOT NULL DEFAULT false
+- `documents`: client_visible_by uuid REFERENCES users(id)
+- `documents`: client_visible_at timestamptz
+- `documents`: uploaded_by_client boolean NOT NULL DEFAULT false
+

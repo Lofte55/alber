@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Briefcase, Download, FileText, Pencil, Plus, Search, Upload, History, ArrowLeft, ChevronLeft, ChevronRight, ShieldAlert } from 'lucide-react';
+import { Briefcase, Download, FileText, Pencil, Plus, Search, Upload, History, ArrowLeft, ChevronLeft, ChevronRight, ShieldAlert, Eye, EyeOff, UserPlus, MonitorSmartphone } from 'lucide-react';
+import { PermsPicker } from './portal';
+import { ConfirmDialog } from '../ui';
 import { api, ApiError, queryClient } from '../api';
 import { useWs } from '../shell';
 import { Alert, Button, Checkbox, Chip, Drawer, EmptyState, ErrorState, Input, NeutralChip, OkChip, PageHeader, PageSkeleton, Select, TableSkeleton, Textarea, useForm, useToast, cx, ErrChip } from '../ui';
@@ -140,7 +142,7 @@ export function ClientCardPage() {
   const { id } = useParams();
   const { tenantId, base, can } = useWs();
   const q = useQuery({ queryKey: ['client', tenantId, id], queryFn: () => api<any>(`/t/${tenantId}/clients/${id}`), retry: false });
-  const [tab, setTab] = useState<'overview' | 'documents' | 'history'>('overview');
+  const [tab, setTab] = useState<'overview' | 'documents' | 'portal' | 'history'>('overview');
   const [edit, setEdit] = useState(false);
   if (q.isPending) return <PageSkeleton />;
   if (q.isError) return <div className="page"><Link to={`${base}/clients`} className="link small"><ArrowLeft size={14} style={{ verticalAlign: -2 }} /> Клиенты</Link><div className="card"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div></div>;
@@ -153,6 +155,7 @@ export function ClientCardPage() {
       <div className="tabs" role="tablist">
         <button className="tab" role="tab" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>Обзор</button>
         {can('document.read') && <button className="tab" role="tab" aria-selected={tab === 'documents'} onClick={() => setTab('documents')}><FileText size={15} />Документы</button>}
+        <button className="tab" role="tab" aria-selected={tab === 'portal'} onClick={() => setTab('portal')}><MonitorSmartphone size={15} />Кабинет клиента</button>
         {c.history && <button className="tab" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}><History size={15} />История</button>}
       </div>
       {tab === 'overview' && (
@@ -183,6 +186,7 @@ export function ClientCardPage() {
         </div>
       )}
       {tab === 'documents' && <DocumentsCard entityType="client" entityId={c.id} />}
+      {tab === 'portal' && <PortalAccessCard clientId={c.id} active={c.is_active} />}
       {tab === 'history' && (
         <div className="card">
           {c.history.length ? (
@@ -205,6 +209,11 @@ export function DocumentsCard({ entityType, entityId, docTypes, title, sub }: { 
     onSuccess: (r) => { window.location.href = r.url; },
     onError: (e) => toast((e as ApiError).message, 'err'),
   });
+  const share = useMutation({
+    mutationFn: (v: { id: string; visible: boolean }) => api(`/t/${tenantId}/documents/${v.id}/client-visible`, { body: { visible: v.visible } }),
+    onSuccess: (_r, v) => { queryClient.invalidateQueries({ queryKey: ['docs', tenantId] }); toast(v.visible ? 'Документ открыт в кабинете клиента' : 'Документ скрыт от клиента'); },
+    onError: (e) => toast((e as ApiError).message, 'err'),
+  });
   const expired = (d: any) => d.valid_until && new Date(d.valid_until) < new Date();
   return (
     <div className="card">
@@ -217,7 +226,7 @@ export function DocumentsCard({ entityType, entityId, docTypes, title, sub }: { 
       ) : (
         <div className="table-wrap">
           <table className="table table-cards">
-            <thead><tr><th>Документ</th><th>Тип</th><th>Номер / дата</th><th>Действует до</th><th>Файл</th><th /></tr></thead>
+            <thead><tr><th>Документ</th><th>Тип</th><th>Номер / дата</th><th>Действует до</th><th>Файл</th><th>Клиенту</th><th /></tr></thead>
             <tbody>{q.data.items.map((d) => (
               <tr key={d.id}>
                 <td className="cell-main">{d.title}<div className="xs fog">{d.uploaded_by_name} · {fmtDateTime(d.created_at)}</div></td>
@@ -225,6 +234,13 @@ export function DocumentsCard({ entityType, entityId, docTypes, title, sub }: { 
                 <td className="small" data-label="Номер">{d.doc_number ?? '—'}{d.doc_date && <div className="xs fog">{fmtDate(d.doc_date)}</div>}</td>
                 <td data-label="До">{d.valid_until ? (expired(d) ? <ErrChip>Истёк {fmtDate(d.valid_until)}</ErrChip> : fmtDate(d.valid_until)) : '—'}</td>
                 <td className="xs fog" data-label="Файл">{d.original_name}<div>{fmtNum(d.size_bytes / 1024)} КБ · {d.scan_status === 'NOT_SCANNED' ? 'антивирус не подключён' : d.scan_status}</div></td>
+                <td data-label="Клиенту">{d.uploaded_by_client ? <Chip tone="accent">от клиента</Chip> : d.shareable ? (
+                  can('document.upload', 'client.manage') ? (
+                    <Button size="sm" variant={d.client_visible ? 'secondary' : 'ghost'} icon={d.client_visible ? <Eye /> : <EyeOff />} loading={share.isPending && share.variables?.id === d.id}
+                      onClick={() => share.mutate({ id: d.id, visible: !d.client_visible })} title={d.client_visible ? 'Открыт в кабинете клиента — нажмите, чтобы скрыть' : 'Скрыт от клиента — нажмите, чтобы открыть'}>
+                      {d.client_visible ? 'Открыт' : 'Скрыт'}</Button>
+                  ) : d.client_visible ? <Chip tone="ok">Открыт</Chip> : <span className="xs fog">скрыт</span>
+                ) : <span className="xs fog">—</span>}</td>
                 <td className="t-right"><Button size="sm" variant="ghost" icon={<Download />} loading={download.isPending && download.variables === d.id} onClick={() => download.mutate(d.id)} aria-label={`Скачать ${d.title}`} /></td>
               </tr>
             ))}</tbody>
@@ -277,6 +293,85 @@ function UploadDrawer({ entityType, entityId, onClose, docTypes = ['POWER_OF_ATT
         {tooBig && <div className="field-error">Файл больше 25 МБ</div>}
         <span className="field-hint">Тип проверяется по содержимому файла, а не по расширению.</span>
       </div>
+    </Drawer>
+  );
+}
+
+// ════════════ Кабинет клиента: доступы (этап F) ════════════
+function PortalAccessCard({ clientId, active }: { clientId: string; active: boolean }) {
+  const { tenantId, can } = useWs();
+  const toast = useToast();
+  const key = ['client-portal', tenantId, clientId];
+  const q = useQuery({ queryKey: key, queryFn: () => api<any>(`/t/${tenantId}/clients/${clientId}/portal`) });
+  const [invite, setInvite] = useState(false);
+  const [edit, setEdit] = useState<any>(null);
+  const [revoke, setRevoke] = useState<any>(null);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+  const rv = useMutation({ mutationFn: (reason: string) => api(`/t/${tenantId}/clients/${clientId}/portal/members/${revoke.id}/revoke`, { body: { reason } }), onSuccess: () => { refresh(); toast('Доступ отозван'); setRevoke(null); } });
+  const rvInv = useMutation({ mutationFn: (id: string) => api(`/t/${tenantId}/clients/${clientId}/portal/invitations/${id}/revoke`, { body: {} }), onSuccess: refresh });
+  const manage = can('client.manage');
+  if (q.isPending) return <div className="card"><TableSkeleton rows={2} /></div>;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const d = q.data;
+  return (
+    <div className="stack gap-16">
+      <div className="card">
+        <div className="card-head">
+          <div><div className="card-title">Доступ в кабинет клиента</div><div className="card-sub">Сотрудники клиента видят только свои грузы, вагоны, брони, утверждённые начисления, счета и документы, которые вы явно открыли. Подтверждать Кеден, выпуск, оплату и подачу вагонов они не могут.</div></div>
+          {manage && <Button size="sm" variant="primary" icon={<UserPlus />} disabled={!active} onClick={() => setInvite(true)}>Пригласить</Button>}
+        </div>
+        {!active && <Alert tone="warn">Клиент в архиве — кабинет закрыт.</Alert>}
+        {d.members.length === 0 ? <EmptyState icon={<MonitorSmartphone size={22} />} title="Доступа пока нет" text="Пригласите руководителя компании клиента — он сам добавит логистов и бухгалтера." /> : (
+          <div className="table-wrap"><table className="table table-cards">
+            <thead><tr><th>Человек</th><th>Разделы</th><th>Последний вход</th><th /></tr></thead>
+            <tbody>{d.members.map((m: any) => (
+              <tr key={m.id}>
+                <td className="cell-main">{m.name}<div className="xs fog">{m.email}</div></td>
+                <td data-label="Разделы"><div className="row gap-4 wrap">{m.perms.map((p: string) => <Chip key={p}>{d.permissions[p] ?? p}</Chip>)}</div></td>
+                <td data-label="Вход" className="small">{m.last_used_at ? fmtDateTime(m.last_used_at) : <span className="fog">не заходил(а)</span>}</td>
+                <td className="t-right">{manage && <div className="row gap-4" style={{ justifyContent: 'flex-end' }}><Button size="sm" onClick={() => setEdit(m)}>Права</Button><Button size="sm" variant="ghost" onClick={() => setRevoke(m)}>Отозвать</Button></div>}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </div>
+      {d.invitations.length > 0 && (
+        <div className="card">
+          <div className="card-head"><div className="card-title">Отправленные приглашения</div></div>
+          <div className="table-wrap"><table className="table table-cards"><tbody>{d.invitations.map((i: any) => (
+            <tr key={i.id}><td className="cell-main">{i.name ?? i.email}<div className="xs fog">{i.email}</div></td>
+              <td className="small" data-label="Кто">{i.invited_from === 'CLIENT' ? 'пригласил клиент' : i.invited_by_name}</td>
+              <td className="small fog" data-label="До">до {fmtDate(i.expires_at)}</td>
+              <td className="t-right">{manage && <Button size="sm" variant="ghost" loading={rvInv.isPending} onClick={() => rvInv.mutate(i.id)}>Отозвать</Button>}</td></tr>
+          ))}</tbody></table></div>
+        </div>
+      )}
+      {(invite || edit) && <PortalMemberDrawer clientId={clientId} member={edit} perms={d.permissions} templates={d.templates} onClose={() => { setInvite(false); setEdit(null); }} onDone={refresh} />}
+      <ConfirmDialog open={!!revoke} title={`Отозвать доступ: ${revoke?.name}`} text="Человек сразу потеряет доступ к кабинету клиента." confirmLabel="Отозвать" reasonLabel="Причина"
+        onConfirm={(reason) => rv.mutate(reason)} onClose={() => setRevoke(null)} loading={rv.isPending} error={(rv.error as ApiError | null)?.message} />
+    </div>
+  );
+}
+
+function PortalMemberDrawer({ clientId, member, perms, templates, onClose, onDone }: { clientId: string; member?: any; perms: Record<string, string>; templates: any[]; onClose: () => void; onDone: () => void }) {
+  const { tenantId } = useWs();
+  const toast = useToast();
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [value, setValue] = useState<string[]>(member?.perms ?? templates[0]?.perms ?? []);
+  const m = useMutation({
+    mutationFn: () => member
+      ? api(`/t/${tenantId}/clients/${clientId}/portal/members/${member.id}`, { method: 'PUT', body: { perms: value } })
+      : api(`/t/${tenantId}/clients/${clientId}/portal/invite`, { body: { email, name: name || null, perms: value } }),
+    onSuccess: () => { onDone(); toast(member ? 'Права сохранены' : 'Приглашение отправлено на почту'); onClose(); },
+  });
+  const err = m.error as ApiError | null;
+  return (
+    <Drawer open onClose={onClose} title={member ? `Права: ${member.name}` : 'Пригласить в кабинет клиента'} sub={member ? undefined : 'Ссылка действует 7 дней и работает один раз'}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={m.isPending} disabled={!value.length || (!member && !email)} onClick={() => m.mutate()}>{member ? 'Сохранить' : 'Пригласить'}</Button></>}>
+      {err && <Alert tone="err">{err.message}</Alert>}
+      {!member && <><Input label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} error={err?.fields?.email} /><Input label="Имя" value={name} onChange={(e) => setName(e.target.value)} /></>}
+      <PermsPicker perms={perms} templates={templates} value={value} onChange={setValue} />
     </Drawer>
   );
 }

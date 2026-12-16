@@ -14,6 +14,8 @@
  *   manager@demo.test        — менеджер клиентов
  *   svh.lead@demo.test       — оператор + старший смены СВХ (MFA при первом входе: подтверждения инспектора, выдача)
  *   buh@demo.test            — бухгалтер «СВХ Восток» (MFA: подтверждение оплаты перед выдачей)
+ *   client@demo.test         — кабинет клиента /portal: «Агро-Экспорт» у «Терминал Павлодар» (руководитель клиента)
+ *   client2@demo.test        — кабинет клиента: «Строймаш» у «Терминал Павлодар» (логист; проверка изоляции QA-35)
  */
 import path from 'node:path';
 import { ensureFinanceDefaults, collectServices } from './finance.ts';
@@ -277,6 +279,39 @@ export async function seed(db: Db) {
     const from = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
     await db.tx((q) => collectServices(q, t.id, from, today, null));
   }
+}
+
+/**
+ * Демо кабинета клиента (этап F). Идемпотентно и только для предприятий «(демо)»: на проде база уже заполнена,
+ * поэтому учётки клиентов создаются отдельно от seed() при первом запуске новой версии.
+ */
+export async function ensurePortalDemo(db: Db) {
+  if (config.isProd && !(process.env.SEED_DEMO === '1' && process.env.SEED_DEMO_PASSWORD && process.env.SEED_DEMO_PASSWORD.length >= 12)) return;
+  const t = await db.one<any>(`SELECT id FROM tenants WHERE name='Терминал Павлодар (демо)'`);
+  if (!t) return;
+  if (await db.one(`SELECT 1 FROM users WHERE lower(email)='client@demo.test'`)) return;
+  const hash = await hashPassword(DEMO_PASSWORD);
+  await db.tx(async (q) => {
+    await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['portal-demo']);
+    if (await q.one(`SELECT 1 FROM users WHERE lower(email)='client@demo.test'`)) return;
+    const c1 = await q.one<any>(`SELECT id FROM clients WHERE tenant_id=$1 AND legal_name LIKE '%Агро-Экспорт%'`, [t.id]);
+    const c2 = await q.one<any>(`SELECT id FROM clients WHERE tenant_id=$1 AND legal_name LIKE '%Строймаш%'`, [t.id]);
+    if (!c1 || !c2) return;
+    const u1 = await user(q, 'client@demo.test', 'Бекзат Омаров (Агро-Экспорт)', hash);
+    const u2 = await user(q, 'client2@demo.test', 'Арман Сейтов (Строймаш)', hash);
+    await q.query(`INSERT INTO client_members (tenant_id, client_id, user_id, perms) VALUES ($1,$2,$3,$4)`,
+      [t.id, c1.id, u1, ['portal.cargo', 'portal.requests', 'portal.documents', 'portal.finance', 'portal.team']]);
+    await q.query(`INSERT INTO client_members (tenant_id, client_id, user_id, perms) VALUES ($1,$2,$3,$4)`,
+      [t.id, c2.id, u2, ['portal.cargo', 'portal.requests', 'portal.documents']]);
+    const site = await q.one<any>(`SELECT id FROM sites WHERE tenant_id=$1 AND 'PLACES' = ANY(modules) ORDER BY code DESC LIMIT 1`, [t.id]);
+    const author = u1;
+    const today = todayAlmaty();
+    await q.query(
+      `INSERT INTO portal_requests (tenant_id, client_id, site_id, number, kind, details, desired_from, desired_to, comment, created_by)
+       VALUES ($1,$2,$3,'К-00001','BOOKING',$4,$5,$6,'Под зерно в биг-бэгах, нужен подъезд для фуры',$7)`,
+      [t.id, c1.id, site?.id ?? null, JSON.stringify({ area: 150 }), shift(today, 3), shift(today, 6), author]);
+    await audit(q, { tenantId: t.id, actor: null, action: 'tenant.seeded', reason: 'Демо кабинета клиента' });
+  });
 }
 
 export async function seedIfEmpty(db: Db) {

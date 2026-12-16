@@ -8,7 +8,7 @@
 svh-platform/
 ├─ api/index.js              Vercel-функция: единственная точка входа API на проде
 ├─ server/
-│  ├─ migrations/            SQL-схема: 001_init (A), 002_rail_bookings (B), 003_svh (C)
+│  ├─ migrations/            SQL-схема: 001_init (A), 002_rail_bookings (B), 003_svh (C), 004 админка, 005 площадь, 006 финансы (D), 007 отчёты (E), 008 кабинет клиента (F)
 │  ├─ src/
 │  │  ├─ runtime.ts          ленивая инициализация: секрет → база → миграции → демо-данные → app
 │  │  ├─ index.ts            локальный/VPS-сервер (порт API_PORT, в prod раздаёт dist/)
@@ -24,7 +24,8 @@ svh-platform/
 │  │  ├─ problems.ts         очередь проблем: распознавание из процессов, синхронизация, уведомления
 │  │  ├─ jobs.ts             плановые задачи morning/evening (cron), журнал job_runs
 │  │  ├─ finance.ts          финансы: каталог услуг, тарифы, расчёт в тиынах, сбор услуг, сверки, готовность выдачи СВХ
-│  │  ├─ seed.ts             демо-предприятия и учётки
+│  │  ├─ portal.ts           кабинет клиента: права portal.*, приглашения, контекст доступа, статусы словами, уведомления клиенту
+│  │  ├─ seed.ts             демо-предприятия и учётки; ensurePortalDemo — демо-клиенты для уже заполненной базы
 │  │  └─ routes/
 │  │     ├─ auth.ts          вход, MFA, пароль, приглашения, заявка на подключение
 │  │     ├─ platform.ts      админка платформы: обзор, заявки, предприятия, доступы, пользователи, безопасность, поддержка, журнал
@@ -35,8 +36,10 @@ svh-platform/
 │  │     ├─ bookings.ts      брони ресурсов с проверкой ёмкости
 │  │     ├─ svh.ts           СВХ: прибытия, партии, таможня, операции, выдача, инциденты
 │  │     ├─ reports.ts       отчёты (версии, Excel), очередь проблем, рабочий стол
-│  │     └─ finance.ts       финансы: договоры, тарифы, журнал услуг, начисления, неустойки, сверки, счета, оплаты, долги
-│  └─ test/                  access, rail, svh, e2e (node:test, in-memory Postgres)
+│  │     ├─ finance.ts       финансы: договоры, тарифы, журнал услуг, начисления, неустойки, сверки, счета, оплаты, долги
+│  │     ├─ client-portal.ts доступы клиентов в кабинет (карточка клиента), заявки клиентов — сторона предприятия
+│  │     └─ portal.ts        внешний API кабинета клиента /api/portal/:memberId/*
+│  └─ test/                  access, rail, svh, e2e, platform, analytics, finance, reports, portal (node:test, in-memory Postgres)
 ├─ web/
 │  ├─ index.html, vite.config.ts
 │  ├─ public/                шрифты Manrope, favicon.svg, alber.svg
@@ -78,6 +81,10 @@ svh-platform/
 | `/app/:t/problems` | очередь проблем | `pages/reports.tsx` (ProblemsPage) |
 | `/app/:t/finance?tab=…` | финансы: обзор, начисления, журнал услуг, сверки, счета, оплаты, договоры, тарифы, неустойки | `pages/finance.tsx` |
 | `/app/:t/svh`, `svh/arrivals/new`, `svh/arrivals/:id`, `svh/consignments/:id` | СВХ | `pages/svh.tsx` |
+| `/app/:t/client-requests?id=…` | заявки клиентов | `pages/client-requests.tsx` |
+| `/app/:t/clients/:id` → вкладка «Кабинет клиента» | доступы клиента | `pages/directory.tsx` (PortalAccessCard) |
+| `/portal/invite/:token` | приглашение в кабинет клиента | `pages/portal.tsx` (PortalInvitePage) |
+| `/portal/:m`, `cargo[/:id]`, `wagons`, `bookings`, `requests`, `documents`, `finance`, `team`, `notifications` | кабинет клиента | `pages/portal.tsx` |
 
 ## Путь запроса
 
@@ -123,3 +130,6 @@ svh-platform/
 | Новый вид проблемы | `detectProblems`, `KIND_PERM`, `KIND_LABEL` в `server/src/problems.ts` | ключ `ВИД:id` — по нему проблема закрывается сама |
 | Время утреннего/вечернего отчёта | `crons` в `vercel.json` (UTC) | Алматы = UTC+5 |
 | Демо-данные | `server/src/seed.ts` | на проде грузятся только в пустую базу при `SEED_DEMO=1` |
+| Что видит клиент в кабинете | DTO в `server/src/routes/portal.ts` (`cargoDto`, `clientDocs`, …) | только поля для клиента; фильтр по `client_id` обязателен; тест QA-35 в `portal.test.ts` |
+| Новый вид заявки клиента | `portal_requests.kind` (миграция) + `REQUEST_KIND_*` в `server/src/portal.ts` + принятие в `routes/client-portal.ts` | принятие создаёт запись в начальном статусе, не подтверждает |
+| Право кабинета клиента | `PORTAL_PERMISSIONS` / `PORTAL_ROLE_TEMPLATES` в `server/src/portal.ts` | не путать с правами сотрудников в `rbac.ts` |

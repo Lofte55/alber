@@ -18,7 +18,7 @@ export function Brand({ compact }: { compact?: boolean }) {
 }
 
 /** Редакционная раскладка в духе Awesomic: крупный заголовок слева, форма справа. */
-function AuthLayout({ title, lead, children }: { title: ReactNode; lead?: ReactNode; children: ReactNode }) {
+export function AuthLayout({ title, lead, children }: { title: ReactNode; lead?: ReactNode; children: ReactNode }) {
   return (
     <div className="auth">
       <div className="auth-side">
@@ -39,7 +39,7 @@ function AuthLayout({ title, lead, children }: { title: ReactNode; lead?: ReactN
   );
 }
 
-function PasswordInput(props: Parameters<typeof Input>[0]) {
+export function PasswordInput(props: Parameters<typeof Input>[0]) {
   const [show, setShow] = useState(false);
   return (
     <Input {...props} type={show ? 'text' : 'password'}
@@ -324,6 +324,7 @@ export function SelectWorkspacePage() {
   const nav = useNavigate();
   if (me.isPending) return <PageSkeleton />;
   const ws = me.data?.workspaces ?? [];
+  const portals = me.data?.portals ?? [];
   const open = async (id: string) => {
     await api(`/auth/workspaces/${id}/touch`, { body: {} }).catch(() => {});
     nav(`/app/${id}/dashboard`);
@@ -332,10 +333,26 @@ export function SelectWorkspacePage() {
     <div className="center-page">
       <Brand />
       <div className="auth-card auth-card-wide">
-        <div className="stack gap-8"><h1>Выберите предприятие</h1><p className="muted">{me.data?.user?.email}</p></div>
-        {ws.length === 0 ? (
+        <div className="stack gap-8"><h1>{portals.length && !ws.length ? 'Выберите кабинет' : 'Выберите предприятие'}</h1><p className="muted">{me.data?.user?.email}</p></div>
+        {portals.length > 0 && (
+          <div className="stack gap-8">
+            {ws.length > 0 && <span className="xs fog">Кабинеты клиента</span>}
+            {portals.map((p) => (
+              <button key={p.id} className="ws-card" onClick={() => nav(`/portal/${p.id}`)}>
+                <div className="ws-avatar">{initials(p.clientName)}</div>
+                <div className="flex-1 stack gap-4">
+                  <div className="row gap-8 wrap"><strong>{p.clientName}</strong><Chip tone="accent">Кабинет клиента</Chip></div>
+                  <span className="small muted">у предприятия «{p.tenantName}»</span>
+                </div>
+                <ChevronRight size={18} className="fog" />
+              </button>
+            ))}
+            {ws.length > 0 && <span className="xs fog">Предприятия</span>}
+          </div>
+        )}
+        {ws.length === 0 && portals.length === 0 ? (
           <EmptyState icon={<Lock size={22} />} title="Нет активных рабочих пространств" text="Попросите администратора предприятия отправить приглашение." />
-        ) : (
+        ) : ws.length === 0 ? null : (
           <div className="stack gap-8">
             {ws.map((w, i) => (
               <button key={w.id} className="ws-card" onClick={() => open(w.id)} disabled={w.status !== 'ACTIVE'}>
