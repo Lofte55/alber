@@ -254,6 +254,40 @@ function ProblemHistory({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 // ═══════════ Рабочий стол (для сводки) ═══════════
+const PAY_STATUS: Record<string, [string, string]> = { OVERDUE: ['Просрочка', 'err'], DEBT: ['Долг', 'warn'], UNBILLED: ['Счёт не выставлен', 'info'], PAID: ['Оплачено', 'ok'] };
+/** Главное для руководителя: кто оплатил, кто должен и сколько (решение владельца 19.12.2026). */
+function PaymentsCard({ rows, base }: { rows: any[]; base: string }) {
+  const [all, setAll] = useState(false);
+  const debtors = rows.filter((r) => r.status !== 'PAID');
+  const paid = rows.length - debtors.length;
+  const shown = all ? rows : debtors.slice(0, 8);
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div><div className="card-title">Оплаты клиентов</div><div className="card-sub">{debtors.length ? `Должны: ${debtors.length}` : 'Долгов нет'}{paid ? ` · оплатили всё: ${paid}` : ''}</div></div>
+        <div className="row gap-8">{rows.length > shown.length || all ? <Button size="sm" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Только должники' : 'Все клиенты'}</Button> : null}<Link to={`${base}/finance?tab=overview`} className="btn btn-ghost btn-sm">В финансы</Link></div>
+      </div>
+      {shown.length === 0 ? <EmptyState icon={<CheckCircle2 size={22} />} title={rows.length ? 'Все клиенты оплатили' : 'Счетов пока нет'} text={rows.length ? undefined : 'Когда бухгалтер утвердит начисления и выставит счета, здесь будет видно, кто оплатил, а кто должен.'} /> : (
+        <div className="table-wrap"><table className="table table-cards">
+          <thead><tr><th>Клиент</th><th>Статус</th><th className="t-right">Долг</th><th className="t-right">Из них просрочено</th><th>Последняя оплата</th></tr></thead>
+          <tbody>{shown.map((r) => {
+            const [label, tone] = PAY_STATUS[r.status];
+            return (
+              <tr key={r.clientId}>
+                <td className="cell-main">{r.client}</td>
+                <td data-label="Статус"><span className={`chip chip-${tone === 'info' ? 'accent' : tone}`}>{label}</span></td>
+                <td className="t-right num" data-label="Долг">{BigInt(r.balance) > 0n ? money(r.balance) : '—'}{BigInt(r.uninvoiced) > 0n && <div className="xs fog">не выставлено {money(r.uninvoiced)}</div>}</td>
+                <td className="t-right num" data-label="Просрочено">{BigInt(r.overdue) > 0n ? <span style={{ color: 'var(--err-fg)' }}>{money(r.overdue)}</span> : '—'}</td>
+                <td className="small" data-label="Последняя оплата">{r.lastPaidOn ? r.lastPaidOn.split('-').reverse().join('.') : 'не было'}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}
+
 export function Workdesk() {
   const { tenantId, base, can } = useWs();
   const q = useQuery({ queryKey: ['workdesk', tenantId], queryFn: () => api<any>(`/t/${tenantId}/workdesk`), refetchInterval: 120_000 });
@@ -274,6 +308,7 @@ export function Workdesk() {
           ))}
         </div>
       )}
+      {f && <PaymentsCard rows={f.clients ?? []} base={base} />}
       {(w.attentionTotal > 0 || w.mine.length > 0) && (
         <div className="card">
           <div className="card-head">

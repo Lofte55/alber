@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AlertTriangle, Clock, LogOut, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Dot, GitBranch, LogOut, Scale, ShieldAlert } from 'lucide-react';
 import { fmtNum } from './i18n';
 
 /**
@@ -39,49 +39,114 @@ export function Meter({ label, used, capacity, unit, foot, href }: { label: Reac
 }
 
 // ── Схема путей ──
-const WAGON_STATE: Record<string, { label: string; color: string; icon: ReactNode }> = {
-  OK: { label: 'В норме', color: VIZ.ink, icon: null },
-  REMOVAL: { label: 'Запрошена уборка', color: VIZ.warning, icon: <LogOut size={11} /> },
-  INCIDENT: { label: 'Инцидент', color: VIZ.serious, icon: <ShieldAlert size={11} /> },
-  OVERDUE: { label: 'Сверх нормы простоя', color: VIZ.critical, icon: <Clock size={11} /> },
+/** Цвета клиентов (skill dataviz, проверенная категориальная палитра). Цвет закреплён за клиентом сервером, не за местом в списке. */
+export const CLIENT_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const NO_CLIENT = '#a1a1aa';
+const clientColor = (i: number | null | undefined) => (i == null ? NO_CLIENT : CLIENT_COLORS[i % CLIENT_COLORS.length]);
+const WAGON_ICON: Record<string, { label: string; icon: ReactNode }> = {
+  REMOVAL: { label: 'Запрошена уборка', icon: <LogOut size={11} /> },
+  INCIDENT: { label: 'Инцидент', icon: <ShieldAlert size={11} /> },
 };
-export function TrackLegend() {
+
+export function TrackLegend({ clients = [], noClient = 0 }: { clients?: any[]; noClient?: number }) {
   return (
     <div className="viz-legend">
-      {Object.values(WAGON_STATE).map((s) => <span key={s.label}><i style={{ background: s.color }} />{s.icon}{s.label}</span>)}
+      {clients.map((c) => <span key={c.id} title={c.regular ? 'Постоянный клиент' : 'Залётный клиент'}><i className={c.regular ? 'reg' : 'oneoff'} style={{ background: clientColor(c.color) }} />{c.name} · {c.n}</span>)}
+      {noClient > 0 && <span><i className="oneoff" style={{ background: NO_CLIENT }} />Клиент не указан · {noClient}</span>}
       <span><i className="free" />Свободно</span>
+      <span className="fog">Жирная рамка — постоянный клиент, тонкая — залётный</span>
+      {Object.values(WAGON_ICON).map((s) => <span key={s.label} className="fog">{s.icon}{s.label}</span>)}
     </div>
   );
 }
+
+type Cell = { t: 'slot'; seg: number } | { t: 'mark'; kind: string; label: string };
+function cellsOf(t: any): { cells: Cell[]; labels: { from: number; span: number; label: string }[] } {
+  if (!t.layout) {
+    const n = Math.max(t.capacity ?? t.wagons.length, 1);
+    return { cells: Array.from({ length: n }, () => ({ t: 'slot', seg: 0 })), labels: [] };
+  }
+  const cells: Cell[] = [];
+  const labels: { from: number; span: number; label: string }[] = [];
+  t.layout.forEach((s: any, i: number) => {
+    if (s.kind === 'SLOTS') {
+      if (s.label) labels.push({ from: cells.length, span: s.slots, label: s.label });
+      for (let k = 0; k < s.slots; k++) cells.push({ t: 'slot', seg: i });
+    } else cells.push({ t: 'mark', kind: s.kind, label: s.label });
+  });
+  return { cells, labels };
+}
+
+/**
+ * Схема путей по устройству тупика: участки (заход, весы, зона СВХ, пандус, стрелка, площадки), ответвления от стрелки.
+ * Вагоны раскрашены по клиентам; порядок на пути — по времени подачи (точная позиция на пути в системе не хранится).
+ */
 export function TrackSchema({ tracks, unplaced = [], wagonHref }: { tracks: any[]; unplaced?: any[]; wagonHref?: (visitId: string) => string }) {
   if (!tracks.length) return <div className="small fog">Пути не заведены</div>;
+  // Порядок: основной путь, сразу под ним — пути, которые от него отходят.
+  const ids = new Set(tracks.map((t) => t.id));
+  const roots = tracks.filter((t) => !t.branchOf || !ids.has(t.branchOf));
+  const ordered: any[] = [];
+  const visit = (t: any, depth: number) => { if (ordered.includes(t) || depth > 5) return; ordered.push(t); tracks.filter((x) => x.branchOf === t.id).forEach((x) => visit(x, depth + 1)); };
+  roots.forEach((t) => visit(t, 0));
+  tracks.forEach((t) => !ordered.includes(t) && ordered.push(t));
+  // Смещение ответвления: колонка сразу после стрелки на пути-основе.
+  const info = new Map<string, { cells: Cell[]; labels: any[]; offset: number }>();
+  for (const t of ordered) {
+    const c = cellsOf(t);
+    let offset = 0;
+    const parent = t.branchOf && info.get(t.branchOf);
+    if (parent) { const sw = parent.cells.findIndex((x: Cell) => x.t === 'mark' && x.kind === 'SWITCH'); offset = parent.offset + (sw >= 0 ? sw + 1 : 0); }
+    info.set(t.id, { ...c, offset });
+  }
+  const cols = Math.max(...ordered.map((t) => { const i = info.get(t.id)!; const slots = i.cells.filter((x) => x.t === 'slot').length; return i.offset + i.cells.length + Math.max(0, t.wagons.length - slots); }), 1);
+  const hasLabels = ordered.some((t) => info.get(t.id)!.labels.length > 0);
   return (
-    <div className="tracks">
-      {tracks.map((t) => {
-        const cap = t.capacity ?? t.wagons.length;
-        const slots = Math.max(cap, t.wagons.length);
-        return (
-          <div key={t.id} className="track-row">
-            <span className="track-code" title={t.name}>{t.code}</span>
-            <div className="track-slots" style={{ gridTemplateColumns: `repeat(${Math.max(slots, 1)}, minmax(0, 1fr))` }}>
-              {Array.from({ length: slots }, (_, i) => {
-                const w = t.wagons[i];
-                const over = i >= cap;
-                if (!w) return <span key={i} className="slot free" aria-label="Свободно" />;
-                const s = WAGON_STATE[w.state] ?? WAGON_STATE.OK;
-                const tip = [w.number, w.client, w.daysOnSite != null && `${w.daysOnSite} сут.${w.stayLimit ? ` при норме ${w.stayLimit}` : ''}`, s.label, over && 'сверх ёмкости пути'].filter(Boolean).join(' · ');
-                const cls = `slot busy${over ? ' over' : ''}`;
-                const inner = <>{s.icon}</>;
-                return w.visitId && wagonHref
-                  ? <Link key={i} to={wagonHref(w.visitId)} className={cls} style={{ background: s.color }} title={tip} aria-label={tip}>{inner}</Link>
-                  : <span key={i} className={cls} style={{ background: s.color }} title={tip} aria-label={tip}>{inner}</span>;
-              })}
+    <div className="tracks-scroll">
+      <div className="tracks" style={{ ['--cols' as any]: cols, minWidth: cols * 17 + 120 }}>
+        {ordered.map((t) => {
+          const { cells, labels, offset } = info.get(t.id)!;
+          const slotCount = cells.filter((x) => x.t === 'slot').length;
+          let wi = 0;
+          const extra = Math.max(0, t.wagons.length - slotCount);
+          const wagonCell = (w: any, key: string, col: number, over: boolean) => {
+            const ic = WAGON_ICON[w.state];
+            const tip = [w.number, w.client ?? 'клиент не указан', w.client && (w.regular ? 'постоянный' : 'залётный'), w.daysOnSite != null && `${w.daysOnSite} сут.`, ic?.label, over && 'сверх ёмкости пути'].filter(Boolean).join(' · ');
+            const cls = `slot busy${w.regular ? ' reg' : ' oneoff'}${over ? ' over' : ''}`;
+            const style = { background: clientColor(w.color), gridColumn: col, gridRow: hasLabels ? 2 : 1 };
+            return w.visitId && wagonHref
+              ? <Link key={key} to={wagonHref(w.visitId)} className={cls} style={style} title={tip} aria-label={tip}>{ic?.icon}</Link>
+              : <span key={key} className={cls} style={style} title={tip} aria-label={tip}>{ic?.icon}</span>;
+          };
+          return (
+            <div key={t.id} className="track-row">
+              <span className="track-code" title={t.name}>{t.code}</span>
+              <div className="track-slots" style={{ gridTemplateColumns: `repeat(${cols}, minmax(14px, 1fr))` }}>
+                {labels.map((l, li) => {
+                  // Подпись короткого участка (1 место) занимает и свободное место справа — до следующей подписи.
+                  const nextFrom = labels[li + 1]?.from ?? cells.length + extra;
+                  const span = Math.max(l.span, Math.min(nextFrom - l.from, l.span < 3 ? 8 : l.span));
+                  return <span key={`l${l.from}`} className="seg-label" style={{ gridColumn: `${offset + l.from + 1} / span ${span}`, gridRow: 1 }} title={l.label}>{l.label}</span>;
+                })}
+                {offset > 0 && <span className="branch-mark" style={{ gridColumn: offset, gridRow: hasLabels ? 2 : 1 }} title={`Отходит от стрелки`} aria-hidden>↘</span>}
+                {cells.map((c, i) => {
+                  const col = offset + i + 1;
+                  if (c.t === 'mark') {
+                    const Icon = c.kind === 'SCALE' ? Scale : c.kind === 'SWITCH' ? GitBranch : Dot;
+                    return <span key={i} className={`seg-mark ${c.kind.toLowerCase()}`} style={{ gridColumn: col, gridRow: hasLabels ? 2 : 1 }} title={c.label} aria-label={c.label}><Icon size={13} /></span>;
+                  }
+                  const w = t.wagons[wi++];
+                  if (!w) return <span key={i} className="slot free" style={{ gridColumn: col, gridRow: hasLabels ? 2 : 1 }} aria-label="Свободно" />;
+                  return wagonCell(w, `w${i}`, col, false);
+                })}
+                {Array.from({ length: extra }, (_, k) => wagonCell(t.wagons[slotCount + k], `x${k}`, offset + cells.length + k + 1, true))}
+              </div>
+              <span className="track-count">{t.wagons.length}{t.capacity != null && <span className="fog"> / {t.capacity}</span>}</span>
             </div>
-            <span className="track-count">{t.wagons.length}{t.capacity != null && <span className="fog"> / {t.capacity}</span>}</span>
-          </div>
-        );
-      })}
-      {unplaced.length > 0 && <div className="xs fog">Без пути: {unplaced.length} ваг.</div>}
+          );
+        })}
+        {unplaced.length > 0 && <div className="xs fog">Без пути: {unplaced.length} ваг.</div>}
+      </div>
     </div>
   );
 }

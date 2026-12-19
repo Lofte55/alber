@@ -4,6 +4,8 @@ import type { Env, C } from '../app.ts';
 import type { Q } from '../db.ts';
 import { AppError, bad, conflict, notFound } from '../lib.ts';
 import { audit, requirePerm, requireSite } from '../services.ts';
+import { debtRows } from './finance.ts';
+import { tenantToday } from './rail.ts';
 
 /**
  * BOOK-01. Бронирование — план; фактическое размещение фиксируется отдельно.
@@ -84,6 +86,49 @@ bookingRoutes.get('/resources', async (c) => {
       ORDER BY s.name, r.type, r.sort_order, r.code`,
     [ctx.tenant.id, sites]);
   return c.json({ items: rows, exclusiveTypes: EXCLUSIVE_TYPES });
+});
+
+/**
+ * Склады: простой список — свободен или занят, кем, до когда, и оплачено ли (решение владельца 19.12.2026).
+ * Занятость — по подтверждённой или используемой брони на сейчас. Оплата — только при праве finance.read.
+ */
+bookingRoutes.get('/warehouses', async (c) => {
+  const ctx = ctxOf(c);
+  requirePerm(ctx, 'booking.read');
+  const db = c.get('db');
+  const rows = await db.query<any>(
+    `SELECT r.id, r.code, r.name, r.type, r.capacity_value, r.capacity_unit, s.name AS site_name,
+            cur.id AS booking_id, cur.status AS booking_status, cur.start_at, cur.end_at, cur.client_id, cl.legal_name AS client_name,
+            nxt.start_at AS next_start_at, ncl.legal_name AS next_client_name
+       FROM resources r JOIN sites s ON s.id=r.site_id
+       LEFT JOIN LATERAL (SELECT b.* FROM bookings b WHERE b.resource_id=r.id AND b.status IN ('CONFIRMED','IN_USE') AND b.start_at <= now() AND (b.end_at > now() OR b.status='IN_USE')
+                           ORDER BY (b.status='IN_USE') DESC, b.start_at DESC LIMIT 1) cur ON true
+       LEFT JOIN clients cl ON cl.id=cur.client_id
+       LEFT JOIN LATERAL (SELECT b.* FROM bookings b WHERE b.resource_id=r.id AND b.status IN ('HOLD','CONFIRMED') AND b.start_at > now() ORDER BY b.start_at LIMIT 1) nxt ON true
+       LEFT JOIN clients ncl ON ncl.id=nxt.client_id
+      WHERE r.tenant_id=$1 AND r.site_id = ANY($2::uuid[]) AND r.is_active AND s.is_active AND 'PLACES' = ANY(s.modules)
+        AND r.type IN ('PLACE','COVERED_WAREHOUSE','OPEN_YARD')
+      ORDER BY s.name, r.sort_order, r.code`, [ctx.tenant.id, ctx.siteIds]);
+  let pay: Map<string, any> | null = null;
+  if (ctx.perms.has('finance.read')) {
+    const debts = await debtRows(db, ctx.tenant.id, await tenantToday(db, ctx.tenant.id));
+    const last = await db.query<any>(`SELECT client_id, to_char(max(received_on),'YYYY-MM-DD') AS d FROM fin_payments WHERE tenant_id=$1 AND status='CONFIRMED' GROUP BY client_id`, [ctx.tenant.id]);
+    pay = new Map(debts.map((d: any) => [d.client_id, { balance: d.balance, overdue: d.overdue, uninvoiced: d.uninvoiced }]));
+    for (const l of last) pay.set(l.client_id, { ...(pay.get(l.client_id) ?? { balance: '0', overdue: '0', uninvoiced: '0' }), lastPaidOn: l.d });
+  }
+  return c.json({
+    canSeePayments: !!pay,
+    items: rows.map((r) => {
+      const p = r.client_id && pay ? pay.get(r.client_id) ?? { balance: '0', overdue: '0', uninvoiced: '0', none: true } : null;
+      return {
+        id: r.id, code: r.code, name: r.name, type: r.type, site: r.site_name, capacity: r.capacity_value, unit: r.capacity_unit,
+        busy: !!r.booking_id, bookingId: r.booking_id, client: r.client_name, clientId: r.client_id, from: r.start_at, to: r.end_at,
+        overdueRelease: r.booking_status === 'IN_USE' && r.end_at && new Date(r.end_at).getTime() < Date.now(),
+        next: r.next_start_at ? { at: r.next_start_at, client: r.next_client_name } : null,
+        payment: p && { ...p, status: p.none ? 'NONE' : BigInt(p.overdue) > 0n ? 'OVERDUE' : BigInt(p.balance) > 0n ? 'DEBT' : BigInt(p.uninvoiced) > 0n ? 'UNBILLED' : 'PAID' },
+      };
+    }),
+  });
 });
 
 const createSchema = z.object({

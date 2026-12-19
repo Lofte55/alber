@@ -35,14 +35,11 @@ async function todayTasks(c: C, today: string, mods: string[]): Promise<Task[]> 
   if (mods.includes('RAIL') && has(c, 'rail.reconcile', 'rail.confirm_event')) {
     const railSites = await n(c, `SELECT count(*)::int AS n FROM sites WHERE tenant_id=$1 AND id = ANY($2::uuid[]) AND is_active AND 'RAIL' = ANY(modules)`, [T, S]);
     const censused = await n(c, `SELECT count(DISTINCT site_id)::int AS n FROM track_snapshots WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status='APPLIED' AND snapshot_on=$3::date`, [T, S, today]);
-    tasks.push({ key: 'rail.census', area: 'RAIL', title: 'Утренняя перепись путей', why: 'Положение вагонов и сутки простоя считаются только по применённой переписи', count: railSites - censused, done: railSites > 0 && censused >= railSites, link: '/rail/reconciliation?new=1', cta: 'Начать перепись', urgent: censused < railSites });
+    tasks.push({ key: 'rail.census', area: 'RAIL', title: 'Актуализировать вагоноположение', why: 'Вагоноположение на схеме и в заявках на подачу и уборку — по последней переписи', count: railSites - censused, done: railSites > 0 && censused >= railSites, link: '/rail/reconciliation?new=1', cta: 'Начать перепись', urgent: censused < railSites });
     const req = await n(c, `SELECT count(*)::int AS n FROM rail_requests WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status IN ('RECEIVED','CHECKING')`, [T, S]);
     tasks.push({ key: 'rail.requests', area: 'RAIL', title: 'Согласовать заявки на подачу и уборку', why: 'Согласование — по фактическому подтверждению станции', count: req, done: req === 0, link: '/rail/requests', cta: 'Открыть заявки' });
     const disc = await n(c, `SELECT count(*)::int AS n FROM rail_discrepancies WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status='OPEN'`, [T, S]);
     tasks.push({ key: 'rail.discrepancies', area: 'RAIL', title: 'Разобрать расхождения переписи', why: 'Пока расхождение открыто, положение вагона спорное', count: disc, done: disc === 0, link: '/rail', cta: 'К расхождениям', urgent: disc > 0 });
-    const over = await n(c, `SELECT count(*)::int AS n FROM wagon_visits v JOIN rail_agreements a ON a.id=v.agreement_id
-      WHERE v.tenant_id=$1 AND v.site_id = ANY($2::uuid[]) AND v.status='ON_SITE' AND a.stay_limit_days IS NOT NULL AND ($3::date - v.supplied_on + 1) > a.stay_limit_days`, [T, S, today]);
-    tasks.push({ key: 'rail.overstay', area: 'RAIL', title: 'Вагоны сверх лимита стоянки — сообщить клиенту', why: 'Сверх лимита по соглашению начисляется простой', count: over, done: over === 0, link: '/rail/wagons', cta: 'Открыть вагоны' });
   }
 
   if (mods.includes('SVH') && has(c, 'svh.receive')) {

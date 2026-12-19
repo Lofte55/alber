@@ -4,7 +4,7 @@ import { openDb, type Db } from './db.ts';
 import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { setAppSecret } from './lib.ts';
-import { seedIfEmpty, ensurePortalDemo } from './seed.ts';
+import { seedIfEmpty, ensurePortalDemo, ensureRailLayoutDemo } from './seed.ts';
 import { ensureFinanceDefaults } from './finance.ts';
 
 /**
@@ -25,6 +25,7 @@ export function getRuntime() {
       // Справочник услуг для всех предприятий; демо-прайс — только предприятиям «(демо)» и только при демо-режиме
       await ensureFinanceDefaults(db, { demo: !config.isProd || process.env.SEED_DEMO === '1' });
       await ensurePortalDemo(db);
+      await ensureRailLayoutDemo(db);
       return { app: createApp(db), db };
     })().catch((e) => {
       ready = null; // следующий запрос попробует заново

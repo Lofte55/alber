@@ -9,6 +9,7 @@ import { PERMISSIONS, MODULES, type Permission } from '../rbac.ts';
 import { newToken, sha256 } from '../lib.ts';
 import { documentRoutes } from './documents.ts';
 import { railRoutes, railOverview } from './rail.ts';
+import { LayoutError, layoutSlots, parseLayout } from '../rail-layout.ts';
 import { bookingRoutes } from './bookings.ts';
 import { svhRoutes, svhOverview } from './svh.ts';
 import { buildAnalytics } from '../analytics.ts';
@@ -233,6 +234,7 @@ const resourceSchema = z.object({
   code: z.string().trim().min(1).max(30), name: z.string().trim().min(1).max(200),
   capacityUnit: opt(30), capacityValue: z.number().nonnegative().max(1e9).optional().nullable(),
   constraintsNote: opt(1000), note: opt(1000), sortOrder: z.number().int().default(0), isActive: z.boolean().default(true),
+  layout: opt(1000), branchOfId: uuid.optional().nullable(),
 });
 tenantRoutes.get('/resources', async (c) => {
   const ctx = c.get('ctx');
@@ -255,6 +257,17 @@ async function checkResourceRefs(c: C, b: z.infer<typeof resourceSchema>, selfId
     const p = await db.one<any>('SELECT site_id FROM resources WHERE tenant_id=$1 AND id=$2', [ctx.tenant.id, b.parentId]);
     if (!p || p.site_id !== b.siteId) throw bad('VALIDATION', 'Родительский ресурс должен быть на том же объекте');
   }
+  if (b.type !== 'TRACK') { b.layout = null; b.branchOfId = null; }
+  if (b.layout) {
+    let segs;
+    try { segs = parseLayout(b.layout); } catch (e) { if (e instanceof LayoutError) throw bad('VALIDATION', e.message, [{ path: 'layout', message: e.message }]); throw e; }
+    if (segs) { b.capacityValue = layoutSlots(segs); b.capacityUnit = 'вагон'; }
+  }
+  if (b.branchOfId) {
+    if (b.branchOfId === selfId) throw bad('VALIDATION', 'Путь не может отходить сам от себя', [{ path: 'branchOfId', message: 'Выберите другой путь' }]);
+    const p = await db.one<any>(`SELECT site_id, type FROM resources WHERE tenant_id=$1 AND id=$2`, [ctx.tenant.id, b.branchOfId]);
+    if (!p || p.type !== 'TRACK' || p.site_id !== b.siteId) throw bad('VALIDATION', 'Путь-основа должен быть путём на том же объекте', [{ path: 'branchOfId', message: 'Другой объект' }]);
+  }
   if ((b.capacityValue != null) !== !!b.capacityUnit) throw bad('VALIDATION', 'Укажите ёмкость вместе с единицей измерения', [{ path: 'capacityUnit', message: 'Нужна единица' }]);
 }
 tenantRoutes.post('/resources', async (c) => {
@@ -264,9 +277,9 @@ tenantRoutes.post('/resources', async (c) => {
   const db = c.get('db');
   if (await db.one('SELECT 1 FROM resources WHERE site_id=$1 AND lower(code)=lower($2)', [b.siteId, b.code])) throw conflict('DUPLICATE_CODE', 'Ресурс с таким кодом уже есть на объекте');
   const row = await db.one<any>(
-    `INSERT INTO resources (tenant_id, site_id, parent_id, type, code, name, capacity_unit, capacity_value, constraints_note, note, sort_order, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-    [tid(c), b.siteId, b.parentId ?? null, b.type, b.code, b.name, b.capacityUnit, b.capacityValue ?? null, b.constraintsNote, b.note, b.sortOrder, me(c)],
+    `INSERT INTO resources (tenant_id, site_id, parent_id, type, code, name, capacity_unit, capacity_value, constraints_note, note, sort_order, created_by, layout, branch_of_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+    [tid(c), b.siteId, b.parentId ?? null, b.type, b.code, b.name, b.capacityUnit, b.capacityValue ?? null, b.constraintsNote, b.note, b.sortOrder, me(c), b.layout ?? null, b.branchOfId ?? null],
   );
   await log(c, { action: 'resource.created', entityType: 'resource', entityId: row.id, changes: b });
   return c.json(row, 201);
@@ -281,9 +294,9 @@ tenantRoutes.put('/resources/:id', async (c) => {
   if (dup) throw conflict('DUPLICATE_CODE', 'Ресурс с таким кодом уже есть на объекте');
   const row = await db.one<any>(
     `UPDATE resources SET site_id=$3, parent_id=$4, type=$5, code=$6, name=$7, capacity_unit=$8, capacity_value=$9, constraints_note=$10, note=$11,
-            sort_order=$12, is_active=$13, updated_at=now(), version=version+1
+            sort_order=$12, is_active=$13, layout=$16, branch_of_id=$17, updated_at=now(), version=version+1
       WHERE tenant_id=$1 AND id=$2 AND version=$14 AND site_id = ANY($15::uuid[]) RETURNING *`,
-    [tid(c), id, b.siteId, b.parentId ?? null, b.type, b.code, b.name, b.capacityUnit, b.capacityValue ?? null, b.constraintsNote, b.note, b.sortOrder, b.isActive, b.version, c.get('ctx').siteIds],
+    [tid(c), id, b.siteId, b.parentId ?? null, b.type, b.code, b.name, b.capacityUnit, b.capacityValue ?? null, b.constraintsNote, b.note, b.sortOrder, b.isActive, b.version, c.get('ctx').siteIds, b.layout ?? null, b.branchOfId ?? null],
   );
   staleIf(row);
   await log(c, { action: 'resource.updated', entityType: 'resource', entityId: id, changes: b });
@@ -456,6 +469,26 @@ tenantRoutes.put('/members/:id/access', async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Владелец сам берёт себе рабочие роли (диспетчер тупика, оператор СВХ), чтобы вносить факты без второй учётки.
+ * Решение владельца 19.12.2026: «права в той же учётке». Только добавляет роли, ничего не снимает.
+ */
+const WORK_ROLE_KEYS = ['rail_dispatcher', 'svh_operator', 'client_manager'] as const;
+tenantRoutes.post('/me/work-roles', async (c) => {
+  const ctx = c.get('ctx');
+  if (!ctx.isOwner) throw forbidden('Добавить себе рабочие роли может владелец. Попросите владельца назначить вам права в разделе «Команда».');
+  const b = z.object({ roles: z.array(z.enum(WORK_ROLE_KEYS)).min(1) }).parse(await c.req.json());
+  const db = c.get('db');
+  const m = await db.one<any>(`SELECT id FROM memberships WHERE tenant_id=$1 AND user_id=$2 AND status='ACTIVE'`, [ctx.tenant.id, ctx.userId]);
+  if (!m) throw notFound();
+  const roles = await db.query<any>('SELECT id, key FROM roles WHERE tenant_id=$1 AND key = ANY($2::text[])', [ctx.tenant.id, b.roles]);
+  await db.tx(async (q) => {
+    for (const r of roles) await q.query('INSERT INTO membership_roles (membership_id, role_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [m.id, r.id]);
+    await audit(q, { tenantId: ctx.tenant.id, actor: ctx.userId, action: 'member.work_roles_added', entityType: 'membership', entityId: m.id, changes: { roles: roles.map((r) => r.key) }, reqId: c.get('reqId') });
+  });
+  return c.json({ ok: true, added: roles.map((r) => r.key) });
+});
+
 tenantRoutes.post('/members/:id/revoke', async (c) => {
   const ctx = c.get('ctx');
   requirePerm(ctx, 'member.manage');
@@ -511,7 +544,7 @@ const clientSchema = z.object({
   partyType: z.enum(['LEGAL', 'INDIVIDUAL', 'SOLE_PROPRIETOR']), country: z.string().trim().length(2).default('KZ'),
   legalName: z.string().trim().min(2).max(300), identifier: ident, kpp: opt(20), address: opt(500),
   contactName: opt(120), contactPhone: opt(30), contactEmail: z.string().trim().email().max(200).optional().nullable().or(z.literal('')).transform((v) => v || null),
-  responsibleUserId: uuid.optional().nullable(), note: opt(2000), isActive: z.boolean().default(true),
+  responsibleUserId: uuid.optional().nullable(), note: opt(2000), isActive: z.boolean().default(true), isRegular: z.boolean().default(false),
   brokerIds: z.array(uuid).default([]), confirmDuplicate: z.boolean().optional(),
 });
 async function clientChecks(c: C, b: z.infer<typeof clientSchema>, selfId?: string) {
@@ -573,9 +606,9 @@ tenantRoutes.post('/clients', async (c) => {
   const b = clientSchema.parse(await c.req.json());
   const norm = await clientChecks(c, b);
   const row = await c.get('db').one<any>(
-    `INSERT INTO clients (tenant_id, party_type, country, legal_name, identifier, identifier_norm, kpp, address, contact_name, contact_phone, contact_email, responsible_user_id, note, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-    [tid(c), b.partyType, b.country, b.legalName, b.identifier, norm, b.kpp, b.address, b.contactName, b.contactPhone, b.contactEmail, b.responsibleUserId ?? null, b.note, me(c)],
+    `INSERT INTO clients (tenant_id, party_type, country, legal_name, identifier, identifier_norm, kpp, address, contact_name, contact_phone, contact_email, responsible_user_id, note, created_by, is_regular)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+    [tid(c), b.partyType, b.country, b.legalName, b.identifier, norm, b.kpp, b.address, b.contactName, b.contactPhone, b.contactEmail, b.responsibleUserId ?? null, b.note, me(c), b.isRegular],
   );
   await setBrokers(c, row.id, b.brokerIds);
   await log(c, { action: 'client.created', entityType: 'client', entityId: row.id, changes: { ...b, confirmDuplicate: undefined }, reason: b.confirmDuplicate ? 'Подтверждено: не дубль' : undefined });
@@ -588,9 +621,9 @@ tenantRoutes.put('/clients/:id', async (c) => {
   const norm = await clientChecks(c, b, id);
   const row = await c.get('db').one<any>(
     `UPDATE clients SET party_type=$3, country=$4, legal_name=$5, identifier=$6, identifier_norm=$7, kpp=$8, address=$9, contact_name=$10, contact_phone=$11,
-            contact_email=$12, responsible_user_id=$13, note=$14, is_active=$15, updated_at=now(), version=version+1
+            contact_email=$12, responsible_user_id=$13, note=$14, is_active=$15, is_regular=$17, updated_at=now(), version=version+1
       WHERE tenant_id=$1 AND id=$2 AND version=$16 RETURNING *`,
-    [tid(c), id, b.partyType, b.country, b.legalName, b.identifier, norm, b.kpp, b.address, b.contactName, b.contactPhone, b.contactEmail, b.responsibleUserId ?? null, b.note, b.isActive, b.version],
+    [tid(c), id, b.partyType, b.country, b.legalName, b.identifier, norm, b.kpp, b.address, b.contactName, b.contactPhone, b.contactEmail, b.responsibleUserId ?? null, b.note, b.isActive, b.version, b.isRegular],
   );
   staleIf(row);
   await setBrokers(c, id, b.brokerIds);

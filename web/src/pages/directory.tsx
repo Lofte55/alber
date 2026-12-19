@@ -41,7 +41,7 @@ export function ClientsPage() {
   const filtered = !!sp.get('q') || active !== 'true';
   return (
     <div className="page">
-      <PageHeader title={t('nav.clients')} sub="Контрагенты, представители и доверенности. Режим расчётов задаётся договором, а не статусом «постоянный клиент»."
+      <PageHeader title={t('nav.clients')} sub="Карточка клиента нужна, чтобы раскрашивать его вагоны на схеме, считать «подано / убрано» по клиентам, выставлять счета и видеть долги, открыть клиенту личный кабинет. Контрагент — это тот же клиент (компания или ИП): бухгалтер выписывает на него документы."
         actions={can('client.manage') && <Button variant="primary" icon={<Plus />} onClick={() => setCreate(true)}>Новый клиент</Button>} />
       <div className="card">
         <div className="row gap-12 wrap" style={{ padding: 16, borderBottom: '1px solid var(--ui-border)' }}>
@@ -85,7 +85,7 @@ function ClientDrawer({ item, onClose, onSaved }: { item: any; onClose: () => vo
   const f = useForm({
     partyType: item.party_type ?? 'LEGAL', country: item.country ?? 'KZ', legalName: item.legal_name ?? '', identifier: item.identifier ?? '', kpp: item.kpp ?? '',
     address: item.address ?? '', contactName: item.contact_name ?? '', contactPhone: item.contact_phone ?? '', contactEmail: item.contact_email ?? '',
-    responsibleUserId: item.responsible_user_id ?? '', note: item.note ?? '', isActive: item.is_active ?? true,
+    responsibleUserId: item.responsible_user_id ?? '', note: item.note ?? '', isActive: item.is_active ?? true, isRegular: item.is_regular ?? false,
   });
   const [brokerIds, setBrokerIds] = useState<string[]>(item.brokers?.map((b: any) => b.id) ?? []);
   const [dup, setDup] = useState<any[] | null>(null);
@@ -133,6 +133,7 @@ function ClientDrawer({ item, onClose, onSaved }: { item: any; onClose: () => vo
         </div>
       )}
       <Textarea label="Примечание" rows={2} {...f.bind('note')} />
+      <Checkbox checked={f.values.isRegular} onChange={(v) => f.set('isRegular', v)}>Постоянный клиент — на схеме путей его вагоны с жирной рамкой, в «Подано / Убрано» он виден по имени (остальные считаются «залётными»)</Checkbox>
       {!isNew && <Checkbox checked={f.values.isActive} onChange={(v) => f.set('isActive', v)}>Активный клиент</Checkbox>}
     </Drawer>
   );

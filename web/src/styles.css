@@ -347,6 +347,7 @@ a.metric:hover, button.metric:hover { transform: translateY(-3px); background: #
   .metric { min-height: 0; padding: 14px; gap: 4px; }
   .metric-value { font-size: 26px; }
   .metric-foot { display: none; }
+  .metric-foot.keep { display: block; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 1024px) { [data-grid='dash'] { grid-template-columns: minmax(0, 1fr) !important; } }
@@ -381,7 +382,14 @@ a.meter:hover { background: #ececee; }
 .viz-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .viz-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 .viz-legend i.free, .slot.free { background: #fff; box-shadow: inset 0 0 0 1px var(--ui-border-strong); }
-.tracks { display: flex; flex-direction: column; gap: 8px; }
+.tracks-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.tracks { display: flex; flex-direction: column; gap: 10px; }
+.viz-legend i.reg { box-shadow: inset 0 0 0 2px #18181b; } .viz-legend i.oneoff { box-shadow: inset 0 0 0 1px rgba(24,24,27,.35); }
+.slot.busy.reg { box-shadow: inset 0 0 0 3px #18181b; } .slot.busy.oneoff { box-shadow: inset 0 0 0 1px rgba(24,24,27,.3); }
+.seg-label { font-size: 10.5px; line-height: 1.2; color: var(--ui-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 1px solid var(--ui-border-strong); padding: 0 0 2px 4px; }
+.seg-mark { height: 26px; display: flex; align-items: center; justify-content: center; color: var(--ui-muted); border-radius: 5px; background: var(--ui-subtle, #f4f4f5); }
+.seg-mark.switch { color: var(--ui-accent); }
+.branch-mark { height: 26px; display: flex; align-items: center; justify-content: center; color: var(--ui-accent); font-size: 15px; font-weight: 700; }
 .track-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 56px; align-items: center; gap: 10px; }
 .track-code { font-weight: 700; font-size: 13px; }
 .track-count { font-size: 13px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
@@ -514,3 +522,6 @@ a.bl-row:hover .bl-label { color: var(--ui-accent-ink); }
   .today-item .btn { width: 100%; justify-content: center; }
   .fs-item { flex-wrap: wrap; }
 }
+.seg-switch { display: inline-flex; gap: 2px; background: var(--ui-subtle, #f4f4f5); border-radius: 8px; padding: 2px; }
+.seg-switch button { border: 0; background: transparent; font: inherit; font-size: 11px; padding: 2px 7px; border-radius: 6px; color: var(--ui-muted); cursor: pointer; }
+.seg-switch button[aria-selected='true'] { background: #fff; color: var(--ui-ink, #18181b); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 650; }

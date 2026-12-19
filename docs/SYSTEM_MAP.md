@@ -20,6 +20,7 @@ svh-platform/
 │  │  ├─ services.ts         контекст членства, requirePerm/requireSite, аудит, уведомления, нумерация
 │  │  ├─ storage.ts          файлы: приватный Vercel Blob или локальный диск
 │  │  ├─ analytics.ts        визуальная занятость: пути, склады, ряды по дням, сетка мест
+│  │  ├─ rail-layout.ts      разметка пути по участкам («2 Заход; весы; 5 Зона СВХ; стрелка; 16»)
 │  │  ├─ reports.ts          реестр 12 отчётов (утренний, вечерний, …), построение по правам
 │  │  ├─ problems.ts         очередь проблем: распознавание из процессов, синхронизация, уведомления
 │  │  ├─ jobs.ts             плановые задачи morning/evening (cron), журнал job_runs
@@ -127,6 +128,7 @@ svh-platform/
 | Лендинг | `landing/*.html`, `landing/build.py` → `npm run build:landing` | `python3 landing/verify.py` |
 | Действие в админке платформы | `routes/platform.ts` (команды пользователя — `/users/:id/:cmd`) + `pages/platform.tsx` | причина обязательна; запись через `auditUser` / `auditTenant` |
 | Что видно в режиме поддержки | `SUPPORT_PERMISSIONS` в `services.ts` | только права просмотра |
+| Изменить схему путей (участки, стрелка, цвета клиентов) | разметка — `server/src/rail-layout.ts`; данные — `analytics.ts`; рисование — `TrackSchema` в `web/src/viz.tsx` | цвета клиентов — `CLIENT_COLORS`, закреплены за клиентом сервером |
 | Новый график или схема занятости | данные — `server/src/analytics.ts`; рисование — `web/src/viz.tsx`; размещение — `web/src/pages/occupancy.tsx` | цвета — `VIZ` в `viz.tsx`; статусы всегда с иконкой и подписью |
 | Новая услуга из фактов | `SERVICE_CATALOG` и `collectServices` в `server/src/finance.ts` | ключ идемпотентности `ИСТОЧНИК:id`; проверить тест повторного сбора |
 | Правило расчёта суммы | `priceLine` в `server/src/finance.ts` | только BigInt, не float; версия формулы пишется в `calc` |

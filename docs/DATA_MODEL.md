@@ -1212,3 +1212,13 @@ _Задачи дня без автоматической проверки (на�
 - `tenants`: is_training boolean NOT NULL DEFAULT false
 - `tenants`: training_owner_id uuid REFERENCES users(id)
 
+## 010_owner_feedback.sql
+
+Правки по замечаниям владельца 19.12.2026.
+
+Изменения существующих таблиц:
+
+- `clients`: is_regular boolean NOT NULL DEFAULT false
+- `resources`: layout text
+- `resources`: branch_of_id uuid REFERENCES resources(id)
+

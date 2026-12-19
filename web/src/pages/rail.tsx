@@ -91,12 +91,12 @@ export function RailOverviewPage() {
   });
   if (!sites.length) return <div className="page"><PageHeader title="Ж/д тупик" /><NoRailSite /></div>;
   const k = q.data?.kpi;
-  const attention = (incidents.data?.items ?? []).filter((v: any) => v.incident || v.overdue || v.number_issue);
+  const attention = (incidents.data?.items ?? []).filter((v: any) => v.incident || v.number_issue);
   return (
     <div className="page">
-      <PageHeader title="Ж/д тупик" sub={<>Положение по подтверждённым фактам. {q.data?.lastSnapshot ? <>Последняя перепись: <strong>{fmtDate(q.data.lastSnapshot.on)}</strong> ({q.data.lastSnapshot.shift === 'NIGHT' ? 'ночь' : 'день'}), применена {fmtDateTime(q.data.lastSnapshot.applied_at)}.</> : 'Переписи ещё не было.'} Управление движением остаётся у уполномоченных лиц.</>}
+      <PageHeader title="Ж/д тупик" sub="Что подано и убрано, где стоят вагоны и чьи они. Вагоноположение обновляет менеджер переписью путей."
         actions={<>
-          {can('rail.reconcile') && <Link to={`${base}/rail/reconciliation?new=1`} className="btn btn-primary"><CheckCircle2 />Перепись</Link>}
+          {can('rail.reconcile') && <Link to={`${base}/rail/reconciliation?new=1`} className="btn btn-primary"><CheckCircle2 />Актуализировать вагоноположение</Link>}
           {can('rail.reconcile', 'rail.confirm_event') && <Link to={`${base}/rail/wagons?new=1`} className="btn btn-secondary"><Plus />Вагон</Link>}
         </>} />
       <RailTabs />
@@ -104,14 +104,17 @@ export function RailOverviewPage() {
         <>
           <section className="grid grid-4" aria-label="Показатели тупика">
             <Metric label="Вагонов на объекте" value={k.wagonsOnSite} foot={`Занято путей: ${k.occupied} из ${k.tracks}`} to={`${base}/rail/wagons`} />
-            <Metric label="Пути не проверены сегодня" value={k.notCheckedToday} tone={k.notCheckedToday ? 'warn' : undefined} foot={`Свободны и проверены: ${k.freeChecked}`} to={`${base}/rail/reconciliation`} />
-            <Metric label="Ожидается подача" value={k.expectedSupply} foot={`Открытых заявок подачи: ${k.supplyRequests}`} to={`${base}/rail/requests?status=OPEN`} />
-            <Metric label="Ожидается уборка" value={k.removalRequested} foot={`Открытых заявок уборки: ${k.removalRequests}`} to={`${base}/rail/requests?status=OPEN`} />
-            <Metric label="Срок стоянки превышен" value={k.overdue} tone={k.overdue ? 'err' : undefined} foot="По сроку в соглашении" to={`${base}/rail/wagons`} />
-            <Metric label="Расхождения переписи" value={k.openDiscrepancies} tone={k.openDiscrepancies ? 'warn' : undefined} foot="Не согласованы" />
-            <Metric label="Инциденты" value={k.incidents} tone={k.incidents ? 'err' : undefined} foot="Нет соглашения или клиента" />
-            <Metric label="Соглашения истекают" value={k.agreementsExpiring} tone={k.agreementsExpiring ? 'warn' : undefined} foot="В ближайшие 30 дней" to={`${base}/rail/agreements`} />
+            <ActualityCard snap={q.data.lastSnapshot} today={q.data.today} to={`${base}/rail/reconciliation?new=1`} canDo={can('rail.reconcile')} />
+            <MovesCard label="Подано" today={q.data.supplied.today} month={q.data.supplied.month} nToday={k.suppliedToday} nMonth={k.suppliedMonth} to={`${base}/rail/wagons`} />
+            <MovesCard label="Убрано" today={q.data.removed.today} month={q.data.removed.month} nToday={k.removedToday} nMonth={k.removedMonth} to={`${base}/rail/wagons?status=REMOVED`} />
           </section>
+          {(k.openDiscrepancies > 0 || k.incidents > 0 || k.supplyRequests + k.removalRequests > 0) && (
+            <div className="row gap-8 wrap">
+              {k.supplyRequests + k.removalRequests > 0 && <Link to={`${base}/rail/requests?status=OPEN`} className="chip">Заявок в работе: подача {k.supplyRequests}, уборка {k.removalRequests}</Link>}
+              {k.openDiscrepancies > 0 && <WarnChip>Расхождений переписи: {k.openDiscrepancies}</WarnChip>}
+              {k.incidents > 0 && <WarnChip>Вагонов с инцидентом: {k.incidents}</WarnChip>}
+            </div>
+          )}
           <RailOccupancyLive tenantId={tenantId} filter={filter} base={base} />
           <div className="card">
             <div className="card-head"><div><div className="card-title">Пути{current && sites.length > 1 ? '' : ''}</div><div className="card-sub">Ёмкость — условная, в единицах ресурса. Брони показаны отдельно и не равны физической занятости.</div></div></div>
@@ -135,10 +138,10 @@ export function RailOverviewPage() {
           <div className="grid grid-2" style={{ alignItems: 'start' }}>
             <div className="card">
               <div className="card-head"><div className="card-title">Требует внимания</div></div>
-              {attention.length === 0 ? <EmptyState icon={<CheckCircle2 size={22} />} title="Всё в порядке" text="Нет инцидентов и превышений срока." /> : attention.map((v: any) => (
+              {attention.length === 0 ? <EmptyState icon={<CheckCircle2 size={22} />} title="Всё в порядке" text="Нет вагонов с инцидентами." /> : attention.map((v: any) => (
                 <Link key={v.id} to={`${base}/rail/wagons/${v.id}`} className="pop-item" style={{ borderRadius: 0, padding: '14px 20px', borderBottom: '1px solid var(--ui-border)' }}>
                   <AlertTriangle style={{ color: v.incident ? 'var(--err-fg)' : 'var(--warn-fg)' }} />
-                  <span className="flex-1 stack"><span><span className="mono">{v.number}</span> · {v.track_code ?? 'путь не указан'}</span><span className="small muted">{[v.incident, v.overdue && `Стоянка ${v.days_on_site} дн. при сроке ${v.stay_limit_days}`, v.number_issue && `Номер: ${v.number_issue}`].filter(Boolean).join(' · ')}</span></span>
+                  <span className="flex-1 stack"><span><span className="mono">{v.number}</span> · {v.track_code ?? 'путь не указан'}</span><span className="small muted">{[v.incident, v.number_issue && `Номер: ${v.number_issue}`].filter(Boolean).join(' · ')}</span></span>
                   <ArrowRight />
                 </Link>
               ))}
@@ -167,6 +170,33 @@ function Metric({ label, value, foot, tone, to }: { label: string; value: number
     <span className="metric-value">{fmtNum(value)}</span>{foot && <span className="metric-foot">{foot}</span>}
   </>;
   return to ? <Link to={to} className="card metric">{inner}</Link> : <div className="card metric">{inner}</div>;
+}
+
+/** «Вагоноположение актуализировано»: когда и кем внесена последняя перепись. По ней строится схема и заявки на подачу и уборку. */
+function ActualityCard({ snap, today, to, canDo }: { snap: any; today: string; to: string; canDo: boolean }) {
+  const fresh = snap && snap.on === today;
+  const inner = <>
+    <span className="metric-label">{!fresh && <AlertTriangle style={{ color: 'var(--warn-fg)' }} />}Вагоноположение актуализировано</span>
+    <span className="metric-value" style={{ fontSize: 22 }}>{snap ? fmtDateTime(snap.applied_at) : 'ещё нет'}</span>
+    <span className="metric-foot keep">{snap ? <>Внёс: {snap.applied_by_name ?? '—'}{!fresh && ' · сегодня не обновлялось'}</> : 'Проведите первую перепись путей'}{canDo && <> · <span style={{ color: 'var(--ui-accent)' }}>обновить</span></>}</span>
+  </>;
+  return canDo ? <Link to={to} className="card metric">{inner}</Link> : <div className="card metric">{inner}</div>;
+}
+
+/** Подано / убрано: по клиентам (постоянные по имени, остальные — «Залётные»), за сегодня или с начала месяца. */
+function MovesCard({ label, today, month, nToday, nMonth, to }: { label: string; today: any[]; month: any[]; nToday: number; nMonth: number; to: string }) {
+  const [period, setPeriod] = useState<'today' | 'month'>('today');
+  const rows = period === 'today' ? today : month;
+  return (
+    <div className="card metric">
+      <span className="metric-label" style={{ width: '100%', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 6 }}>
+        <Link to={to} style={{ color: 'inherit' }}>{label}</Link>
+        <span className="seg-switch" role="tablist">{(['today', 'month'] as const).map((p) => <button key={p} type="button" role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}>{p === 'today' ? 'Сегодня' : 'Месяц'}</button>)}</span>
+      </span>
+      <span className="metric-value">{fmtNum(period === 'today' ? nToday : nMonth)}</span>
+      <span className="metric-foot keep">{rows.length === 0 ? (period === 'today' ? 'Сегодня ничего' : 'В этом месяце ничего') : rows.map((g) => `${g.label} ${g.n}`).join(' · ')}</span>
+    </div>
+  );
 }
 
 // ════════════ Реестр вагонов (RAIL-03) ════════════

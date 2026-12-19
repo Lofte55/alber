@@ -774,19 +774,36 @@ export async function railOverview(q: Q, ctx: MemberCtx, siteIds: string[]) {
       ORDER BY s.name, r.sort_order, r.code`,
     [ctx.tenant.id, siteIds]);
   const visits = await q.query<any>(
-    `SELECT v.status, v.removal_requested, v.incident, a.stay_limit_days, to_char(v.supplied_on,'YYYY-MM-DD') AS supplied_on
-       FROM wagon_visits v LEFT JOIN rail_agreements a ON a.id=v.agreement_id WHERE v.tenant_id=$1 AND v.site_id = ANY($2::uuid[]) AND v.status IN ('ON_SITE','EXPECTED')`,
+    `SELECT v.status, v.removal_requested, v.incident
+       FROM wagon_visits v WHERE v.tenant_id=$1 AND v.site_id = ANY($2::uuid[]) AND v.status IN ('ON_SITE','EXPECTED')`,
     [ctx.tenant.id, siteIds]);
   const reqs = await q.query<any>(
     `SELECT type, count(*)::int AS n FROM rail_requests WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status IN ('RECEIVED','CHECKING','COORDINATED','PARTIALLY_EXECUTED') GROUP BY type`,
     [ctx.tenant.id, siteIds]);
   const disc = await q.one<any>(`SELECT count(*)::int AS n FROM rail_discrepancies WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status='OPEN'`, [ctx.tenant.id, siteIds]);
-  const lastSnap = await q.one<any>(`SELECT to_char(snapshot_on,'YYYY-MM-DD') AS on, shift, applied_at FROM track_snapshots WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status='APPLIED' ORDER BY snapshot_on DESC, applied_at DESC LIMIT 1`, [ctx.tenant.id, siteIds]);
-  const agreements = await q.one<any>(
-    `SELECT count(*) FILTER (WHERE valid_to BETWEEN $3::date AND $3::date + 30)::int AS expiring FROM rail_agreements WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status='ACTIVE'`,
-    [ctx.tenant.id, siteIds, today]);
+  const lastSnap = await q.one<any>(
+    `SELECT to_char(sn.snapshot_on,'YYYY-MM-DD') AS on, sn.shift, sn.applied_at, u.name AS applied_by_name FROM track_snapshots sn LEFT JOIN users u ON u.id=sn.applied_by
+      WHERE sn.tenant_id=$1 AND sn.site_id = ANY($2::uuid[]) AND sn.status='APPLIED' ORDER BY sn.applied_at DESC NULLS LAST LIMIT 1`, [ctx.tenant.id, siteIds]);
+  // Факт за день и с начала месяца: подано и убрано, по клиентам. Постоянные — по имени, остальные — «Залётные».
+  const month = `${today.slice(0, 7)}-01`;
+  const moves = await q.query<any>(
+    `SELECT CASE WHEN v.supplied_on = $3::date THEN 'S' END AS s_today, CASE WHEN v.removed_on = $3::date THEN 'R' END AS r_today,
+            (v.supplied_on >= $4::date AND v.supplied_on <= $3::date) AS s_month, (v.removed_on >= $4::date AND v.removed_on <= $3::date) AS r_month,
+            cl.id AS client_id, cl.legal_name AS client, coalesce(cl.is_regular,false) AS regular
+       FROM wagon_visits v LEFT JOIN clients cl ON cl.id=v.client_id
+      WHERE v.tenant_id=$1 AND v.site_id = ANY($2::uuid[]) AND v.status IN ('ON_SITE','REMOVED')
+        AND ((v.supplied_on BETWEEN $4::date AND $3::date) OR (v.removed_on BETWEEN $4::date AND $3::date))`, [ctx.tenant.id, siteIds, today, month]);
+  const groupBy = (rows: any[]) => {
+    const m = new Map<string, { key: string; label: string; regular: boolean; n: number }>();
+    for (const r of rows) {
+      const key = r.regular && r.client_id ? r.client_id : r.client_id ? 'ONEOFF' : 'NOCLIENT';
+      const label = r.regular && r.client_id ? r.client : r.client_id ? 'Залётные' : 'Клиент не указан';
+      const g = m.get(key) ?? { key, label, regular: !!(r.regular && r.client_id), n: 0 };
+      g.n++; m.set(key, g);
+    }
+    return [...m.values()].sort((a, b) => Number(b.regular) - Number(a.regular) || b.n - a.n || a.label.localeCompare(b.label, 'ru'));
+  };
   const onSite = visits.filter((v) => v.status === 'ON_SITE');
-  const overdue = onSite.filter((v) => v.stay_limit_days != null && v.supplied_on && daysBetween(v.supplied_on, today) + 1 > v.stay_limit_days).length;
   const tr = tracks.map((t) => ({ ...t, numbers: t.numbers ?? [], checked_today: t.last_checked_on === today }));
   return {
     today,
@@ -801,11 +818,15 @@ export async function railOverview(q: Q, ctx: MemberCtx, siteIds: string[]) {
       supplyRequests: reqs.find((r) => r.type === 'SUPPLY')?.n ?? 0,
       removalRequested: onSite.filter((v) => v.removal_requested).length,
       removalRequests: reqs.find((r) => r.type === 'REMOVAL')?.n ?? 0,
-      overdue,
       openDiscrepancies: disc.n,
       incidents: onSite.filter((v) => v.incident).length,
-      agreementsExpiring: agreements.expiring,
+      suppliedToday: moves.filter((r) => r.s_today).length,
+      removedToday: moves.filter((r) => r.r_today).length,
+      suppliedMonth: moves.filter((r) => r.s_month).length,
+      removedMonth: moves.filter((r) => r.r_month).length,
     },
+    supplied: { today: groupBy(moves.filter((r) => r.s_today)), month: groupBy(moves.filter((r) => r.s_month)) },
+    removed: { today: groupBy(moves.filter((r) => r.r_today)), month: groupBy(moves.filter((r) => r.r_month)) },
     tracks: tr,
   };
 }

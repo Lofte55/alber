@@ -45,6 +45,7 @@ export function DashboardPage() {
               ? <Alert tone="warn" title="Настройка предприятия не завершена" action={<Link to={`${base}/onboarding`} className="btn btn-sm btn-secondary">Продолжить<ArrowRight /></Link>}>Операционные функции станут доступны после заполнения обязательных справочников.</Alert>
               : <Alert tone="info">Администратор ещё настраивает предприятие. Часть разделов появится позже.</Alert>
           )}
+          <SelfWorkCard />
           <FirstSteps />
           <TodayTasks />
           <section className="grid grid-4" aria-label="Показатели">
@@ -97,9 +98,9 @@ export function DashboardPage() {
                     {m === 'RAIL' && r ? (
                       <div className="grid grid-4" style={{ gap: 10 }}>
                         <Mini label="Вагонов на объекте" value={r.wagonsOnSite} foot={`путей занято ${r.occupied} из ${r.tracks}`} />
-                        <Mini label="Не проверено сегодня" value={r.notCheckedToday} warn={r.notCheckedToday > 0} foot="путей" />
-                        <Mini label="Ждут подачи / уборки" value={r.expectedSupply + r.removalRequested} foot={`подача ${r.expectedSupply} · уборка ${r.removalRequested}`} />
-                        <Mini label="Проблемы" value={r.incidents + r.openDiscrepancies + r.overdue} warn={r.incidents + r.openDiscrepancies + r.overdue > 0} foot={`инц. ${r.incidents} · расх. ${r.openDiscrepancies} · срок ${r.overdue}`} />
+                        <Mini label="Подано сегодня" value={r.suppliedToday} foot={`за месяц ${r.suppliedMonth}`} />
+                        <Mini label="Убрано сегодня" value={r.removedToday} foot={`за месяц ${r.removedMonth}`} />
+                        <Mini label="Расхождения" value={r.openDiscrepancies} warn={r.openDiscrepancies > 0} foot="перепись не сходится" />
                       </div>
                     ) : m === 'SVH' && sv ? (
                       <div className="grid grid-4" style={{ gap: 10 }}>
@@ -257,3 +258,33 @@ export function useInvalidate() {
   return (...keys: string[]) => keys.forEach((k) => queryClient.invalidateQueries({ queryKey: [k, tenantId] }));
 }
 export { useNavigate };
+
+/**
+ * Владелец сам вносит факты: одной кнопкой берёт себе роли диспетчера тупика и оператора СВХ (решение владельца 19.12.2026).
+ * Показывается владельцу, у которого есть модуль, но нет прав вносить данные.
+ */
+function SelfWorkCard() {
+  const { tenantId, ctx, can, base } = useWs();
+  const toast = useToast();
+  const rail = ctx.modules.includes('RAIL') && !can('rail.reconcile');
+  const svh = ctx.modules.includes('SVH') && !can('svh.receive');
+  const m = useMutation({
+    mutationFn: () => api<{ added: string[] }>(`/t/${tenantId}/me/work-roles`, { body: { roles: [...(rail ? ['rail_dispatcher'] : []), ...(svh ? ['svh_operator'] : [])] } }),
+    onSuccess: () => { queryClient.invalidateQueries(); toast('Готово: теперь вы можете вносить вагоны и машины сами'); },
+  });
+  if (!ctx.isOwner || (!rail && !svh)) return null;
+  return (
+    <div className="card card-pad row gap-16 wrap" style={{ alignItems: 'center' }}>
+      <div className="empty-icon" style={{ width: 44, height: 44, borderRadius: 14 }}><KeyRound size={20} /></div>
+      <div className="flex-1 stack gap-4" style={{ minWidth: 240 }}>
+        <div className="card-title">Хотите сами вносить данные?</div>
+        <div className="small muted">Сейчас у вас права руководителя: вы видите сводку, но не можете добавить {[rail && 'вагон (подали, убрали, перепись путей)', svh && 'машину или груз на СВХ'].filter(Boolean).join(' и ')}. Добавьте себе права {[rail && 'диспетчера тупика', svh && 'оператора СВХ'].filter(Boolean).join(' и ')} — в этой же учётке. Снять их можно в «Настройки → Команда».</div>
+        {m.isError && <span className="small" style={{ color: 'var(--err-fg)' }}>{(m.error as ApiError).message}</span>}
+      </div>
+      <div className="row gap-8">
+        <Link to={`${base}/settings/team`} className="btn btn-ghost btn-sm">Команда</Link>
+        <Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>Добавить себе права</Button>
+      </div>
+    </div>
+  );
+}

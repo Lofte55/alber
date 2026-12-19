@@ -87,6 +87,7 @@
 | POST | `/api/t/:tenantId/invitations/:id/resend` | member.invite |
 | POST | `/api/t/:tenantId/invitations/:id/revoke` | member.invite, member.manage |
 | PUT | `/api/t/:tenantId/members/:id/access` | member.manage |
+| POST | `/api/t/:tenantId/me/work-roles` | — |
 | POST | `/api/t/:tenantId/members/:id/revoke` | member.manage |
 | POST | `/api/t/:tenantId/members/:id/reset-mfa` | member.manage |
 | GET | `/api/t/:tenantId/clients` | client.read |
@@ -159,6 +160,7 @@
 |---|---|---|
 | GET | `/api/t/:tenantId/bookings` | booking.read |
 | GET | `/api/t/:tenantId/bookings/resources` | booking.read |
+| GET | `/api/t/:tenantId/bookings/warehouses` | booking.read |
 | POST | `/api/t/:tenantId/bookings` | booking.create, booking.confirm |
 | POST | `/api/t/:tenantId/bookings/:id/:cmd` | команды: hold→booking.create, confirm→booking.confirm, start→booking.confirm, complete→booking.confirm, cancel→booking.create, extend→booking.confirm |
 
@@ -298,4 +300,4 @@
 
 Служебные: `GET /api/health`, `GET /api/dev/mail` (dev; на Vercel — только админ платформы при `DEMO_MAILBOX=1`).
 
-Всего маршрутов: 201.
+Всего маршрутов: 203.

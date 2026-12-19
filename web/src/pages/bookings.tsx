@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarRange, ChevronLeft, ChevronRight, Plus, Check, Play, Flag, X, Clock, AlertTriangle, CalendarPlus } from 'lucide-react';
+import { CalendarRange, ChevronLeft, ChevronRight, Plus, Check, Play, Flag, X, Clock, AlertTriangle, CalendarPlus, Warehouse } from 'lucide-react';
+import { money } from './finance';
 import { api, ApiError, queryClient } from '../api';
 import { useWs } from '../shell';
 import { Alert, Button, Chip, ConfirmDialog, Drawer, EmptyState, ErrorState, Input, PageHeader, Select, Skeleton, Textarea, useForm, useToast, cx, ErrChip, WarnChip } from '../ui';
@@ -51,12 +52,19 @@ export function BookingsPage() {
   }, [list.data]);
   const toDecide = (pending.data?.items ?? []).filter((b) => ['REQUESTED', 'HOLD', 'EXPIRED'].includes(b.effective_status) || b.overdue_release);
   const hasModule = ctx.modules.includes('PLACES') || ctx.modules.includes('RAIL');
-  if (!hasModule) return <div className="page"><PageHeader title="Места и брони" /><div className="card"><EmptyState icon={<CalendarRange size={22} />} title="Нет объектов с местами или тупиком" /></div></div>;
-  const setWeek = (w: string) => setSp({ week: w });
+  const view = sp.get('view') === 'calendar' ? 'calendar' : 'list';
+  if (!hasModule) return <div className="page"><PageHeader title="Склады" /><div className="card"><EmptyState icon={<CalendarRange size={22} />} title="Нет объектов с местами или тупиком" /></div></div>;
+  const setWeek = (w: string) => setSp({ view: 'calendar', week: w });
   return (
     <div className="page" style={{ maxWidth: 1440 }}>
-      <PageHeader title="Места и брони" sub="План и факт — отдельно. Запрос не занимает ресурс; резерв и подтверждённая бронь — занимают. Снятие брони не освобождает фактически занятое место."
-        actions={can('booking.create') && <Button variant="primary" icon={<Plus />} onClick={() => setCreate({})}>Новая бронь</Button>} />
+      <PageHeader title="Склады" sub={view === 'list' ? 'Кто где стоит, до когда и оплачено ли.' : 'План и факт — отдельно. Запрос не занимает ресурс; резерв и подтверждённая бронь — занимают.'}
+        actions={can('booking.create') && <Button variant="primary" icon={<Plus />} onClick={() => setCreate({})}>Занять склад</Button>} />
+      <nav className="tabs" aria-label="Вид">
+        <button className={cx('tab', view === 'list' && 'active')} aria-selected={view === 'list'} onClick={() => setSp({})}><Warehouse size={15} />Склады</button>
+        <button className={cx('tab', view === 'calendar' && 'active')} aria-selected={view === 'calendar'} onClick={() => setSp({ view: 'calendar' })}><CalendarRange size={15} />Календарь броней</button>
+      </nav>
+      {view === 'list' && <WarehouseList onOpen={(id) => setOpen(id)} onTake={(resourceId) => setCreate({ resourceId })} canCreate={can('booking.create')} />}
+      {view === 'calendar' && <>
       {toDecide.length > 0 && (
         <div className="card">
           <div className="card-head"><div><div className="card-title">Ждут решения · {toDecide.length}</div><div className="card-sub">Запросы, резервы и просроченное освобождение</div></div></div>
@@ -75,7 +83,7 @@ export function BookingsPage() {
             <Button size="sm" variant="ghost" icon={<ChevronLeft />} onClick={() => setWeek(addDays(week, -7))} aria-label="Предыдущая неделя" />
             <strong className="num">{fmtDate(week)} — {fmtDate(addDays(week, 6))}</strong>
             <Button size="sm" variant="ghost" icon={<ChevronRight />} onClick={() => setWeek(addDays(week, 7))} aria-label="Следующая неделя" />
-            <Button size="sm" variant="ghost" onClick={() => setSp({})}>Сегодня</Button>
+            <Button size="sm" variant="ghost" onClick={() => setSp({ view: 'calendar' })}>Сегодня</Button>
           </div>
           {types.length > 1 && (
             <div className="tabs" role="tablist">
@@ -131,6 +139,7 @@ export function BookingsPage() {
           {can('booking.create') && <span>· Двойной клик по ячейке — новая бронь</span>}
         </div>
       </div>
+      </>}
       {create && <BookingCreateDrawer init={create} resources={res.data?.items ?? []} exclusive={res.data?.exclusiveTypes ?? []} onClose={() => setCreate(null)} />}
       {open && <BookingDrawer booking={[...(list.data?.items ?? []), ...(pending.data?.items ?? [])].find((b) => b.id === open)} onClose={() => setOpen(null)} />}
     </div>
@@ -157,7 +166,7 @@ function BookingCreateDrawer({ init, resources, exclusive, onClose }: { init: { 
         service: f.values.service, expectedTransport: f.values.expectedTransport, contact: f.values.contact, note: f.values.note,
       },
     }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['bookings'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }); toast('Бронь создана'); onClose(); },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['bookings'] }); queryClient.invalidateQueries({ queryKey: ['warehouses'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }); toast('Бронь создана'); onClose(); },
     onError: f.fromError,
   });
   const err = m.error as ApiError | null;
@@ -203,7 +212,7 @@ function BookingDrawer({ booking: b, onClose }: { booking: any; onClose: () => v
   const [endDay, setEndDay] = useState(b ? dayKey(new Date(b.end_at)) : '');
   const cmd = useMutation({
     mutationFn: ({ c, body }: { c: string; body?: any }) => api(`/t/${tenantId}/bookings/${b.id}/${c}`, { body: { version: b.version, ...(body ?? {}) } }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['bookings'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }); toast('Сохранено'); onClose(); },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['bookings'] }); queryClient.invalidateQueries({ queryKey: ['warehouses'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }); toast('Сохранено'); onClose(); },
   });
   if (!b) return null;
   const st = b.effective_status;
@@ -247,3 +256,49 @@ function BookingDrawer({ booking: b, onClose }: { booking: any; onClose: () => v
 }
 
 export { Chip, WarnChip, AlertTriangle, cx };
+
+const PAY: Record<string, [string, string]> = { OVERDUE: ['Долг, просрочен', 'chip-err'], DEBT: ['Есть долг', 'chip-warn'], UNBILLED: ['Счёт не выставлен', 'chip-accent'], PAID: ['Оплачено', 'chip-ok'], NONE: ['Счетов не было', ''] };
+const dmy = (d: string) => d.split('-').reverse().join('.');
+
+/** Склады списком: свободен или занят, кем, до когда, оплачено ли. Решение владельца 19.12.2026 — вместо календаря по умолчанию. */
+function WarehouseList({ onOpen, onTake, canCreate }: { onOpen: (bookingId: string) => void; onTake: (resourceId: string) => void; canCreate: boolean }) {
+  const { tenantId } = useWs();
+  const q = useQuery({ queryKey: ['warehouses', tenantId], queryFn: () => api<{ items: any[]; canSeePayments: boolean }>(`/t/${tenantId}/bookings/warehouses`) });
+  if (q.isPending) return <div className="grid grid-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={150} r={20} />)}</div>;
+  if (q.isError) return <div className="card"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div>;
+  const items = q.data.items;
+  if (!items.length) return <div className="card"><EmptyState icon={<Warehouse size={22} />} title="Склады не заведены" text="Добавьте склады в «Настройки → Объекты и ресурсы» (тип «Место», «Крытый склад» или «Открытая площадка»)." /></div>;
+  const busy = items.filter((w) => w.busy).length;
+  return (
+    <>
+      <div className="small muted">Занято {busy} из {items.length}{!q.data.canSeePayments && ' · оплату видят руководитель и бухгалтер'}</div>
+      <div className="grid grid-2">
+        {items.map((w) => (
+          <div key={w.id} className="card card-pad stack gap-12">
+            <div className="row between gap-8">
+              <div className="stack"><strong>{w.name}</strong><span className="xs fog">{w.code} · {t(`resource.${w.type}`)}{w.capacity != null && ` · ${fmtNum(w.capacity)} ${w.unit ?? ''}`} · {w.site}</span></div>
+              {w.busy ? <span className="chip chip-dark">Занят</span> : <span className="chip chip-ok">Свободен</span>}
+            </div>
+            {w.busy ? (
+              <div className="stack gap-4">
+                <span><span className="fog small">Кем: </span><strong>{w.client}</strong></span>
+                <span className="small"><span className="fog">С </span>{fmtDate(w.from)}<span className="fog"> по </span>{w.to ? fmtDate(w.to) : '—'}{w.overdueRelease && <> <ErrChip>Срок вышел, не освобождён</ErrChip></>}</span>
+                {w.payment && (
+                  <span className="row gap-8 wrap small">
+                    <span className={`chip ${PAY[w.payment.status][1]}`}>{PAY[w.payment.status][0]}</span>
+                    {BigInt(w.payment.balance) > 0n && <span>долг {money(w.payment.balance)}{BigInt(w.payment.overdue) > 0n && <span style={{ color: 'var(--err-fg)' }}> (просрочено {money(w.payment.overdue)})</span>}</span>}
+                    <span className="fog">последняя оплата: {w.payment.lastPaidOn ? dmy(w.payment.lastPaidOn) : 'не было'}</span>
+                  </span>
+                )}
+              </div>
+            ) : <span className="small muted">{w.next ? <>Следующая бронь: {w.next.client}, с {fmtDate(w.next.at)}</> : 'Броней нет'}</span>}
+            <div className="row gap-8">
+              {w.bookingId && <Button size="sm" onClick={() => onOpen(w.bookingId)}>Бронь</Button>}
+              {!w.busy && canCreate && <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => onTake(w.id)}>Занять</Button>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

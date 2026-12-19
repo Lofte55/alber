@@ -240,13 +240,18 @@ export function ResourceDrawer({ item, siteModules, parents, onClose }: { item: 
   const f = useForm({
     type: defaultType, code: item.code ?? '', name: item.name ?? '', parentId: item.parent_id ?? '', capacityUnit: item.capacity_unit ?? UNIT_HINT[defaultType] ?? '',
     capacityValue: item.capacity_value != null ? String(Number(item.capacity_value)) : '', constraintsNote: item.constraints_note ?? '', note: item.note ?? '', sortOrder: String(item.sort_order ?? 0), isActive: item.is_active ?? true,
+    layout: item.layout ?? '', branchOfId: item.branch_of_id ?? '',
   });
+  const isTrack = f.values.type === 'TRACK';
+  const layoutSlots = isTrack && f.values.layout.trim() ? f.values.layout.split(/[;\n]/).reduce((n: number, x: string) => n + (Number(/^\s*(\d+)/.exec(x)?.[1]) || 0), 0) : null;
+  const tracks = parents.filter((p) => p.type === 'TRACK');
   const m = useMutation({
     mutationFn: () => api(isNew ? `/t/${tenantId}/resources` : `/t/${tenantId}/resources/${item.id}`, {
       method: isNew ? 'POST' : 'PUT',
-      body: { ...f.values, siteId: item.site_id, parentId: f.values.parentId || null, capacityValue: f.values.capacityValue === '' ? null : Number(String(f.values.capacityValue).replace(',', '.')), capacityUnit: f.values.capacityValue === '' ? null : f.values.capacityUnit || null, sortOrder: Number(f.values.sortOrder) || 0, version: item.version },
+      body: { ...f.values, siteId: item.site_id, parentId: f.values.parentId || null, capacityValue: f.values.capacityValue === '' ? null : Number(String(f.values.capacityValue).replace(',', '.')), capacityUnit: f.values.capacityValue === '' ? null : f.values.capacityUnit || null, sortOrder: Number(f.values.sortOrder) || 0, version: item.version,
+        layout: isTrack ? f.values.layout || null : null, branchOfId: isTrack ? f.values.branchOfId || null : null },
     }),
-    onSuccess: () => { inv('resources', tenantId); inv('sites', tenantId); inv('dashboard', tenantId); toast(isNew ? 'Ресурс добавлен' : 'Сохранено'); onClose(); },
+    onSuccess: () => { inv('resources', tenantId); inv('sites', tenantId); inv('dashboard', tenantId); inv('analytics', tenantId); toast(isNew ? 'Ресурс добавлен' : 'Сохранено'); onClose(); },
     onError: f.fromError,
   });
   return (
@@ -264,7 +269,14 @@ export function ResourceDrawer({ item, siteModules, parents, onClose }: { item: 
         <Input label="Порядок" type="number" {...f.bind('sortOrder')} />
       </div>
       <Input label="Название" required {...f.bind('name')} placeholder={f.values.type === 'TRACK' ? 'Путь 1' : f.values.type === 'CUSTOMS_ZONE' ? 'Зона таможенного хранения («синяя сетка»)' : ''} />
-      {f.values.type !== 'GATE' && (
+      {isTrack && (
+        <>
+          <Textarea label="Участки пути (для схемы)" rows={3} {...f.bind('layout')} placeholder="2 Заход; весы; 5 Зона СВХ; 1 Пандус; стрелка; 1 Контейнерная площадка; 16"
+            hint={<>Через «;» по порядку от захода. Число — места под вагоны, слова «весы» и «стрелка» — отметки без мест.{layoutSlots != null && <> Итого мест: <strong>{layoutSlots}</strong> — это станет ёмкостью пути.</>}</>} />
+          {tracks.length > 0 && <Select label="Отходит от пути (после стрелки)" placeholder="— нет, самостоятельный путь —" options={tracks.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} {...f.bind('branchOfId')} hint="На схеме путь начнётся под стрелкой выбранного пути" />}
+        </>
+      )}
+      {f.values.type !== 'GATE' && !(isTrack && f.values.layout.trim()) && (
         <div className="grid grid-2">
           <Input label="Ёмкость" inputMode="decimal" {...f.bind('capacityValue')} hint={f.values.type === 'TRACK' ? 'Условные вагономеста' : undefined} />
           <Input label="Единица" {...f.bind('capacityUnit')} hint="вагон, м², т, паллето-место…" />

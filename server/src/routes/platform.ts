@@ -170,7 +170,12 @@ platformRoutes.get('/tenants/:id/analytics', async (c) => {
   const sites = (await db.query<{ id: string }>('SELECT id FROM sites WHERE tenant_id=$1', [id])).map((s) => s.id);
   const a = await buildAnalytics(db, id, sites, { rail: true, svh: true, places: true }, 14);
   // Номера вагонов и клиенты — данные предприятия: в админке остаются только состояния мест
-  if (a.rail) for (const t of [...a.rail.tracks, { wagons: a.rail.unplaced }]) t.wagons = t.wagons.map((w: any) => ({ state: w.state, daysOnSite: w.daysOnSite }));
+  if (a.rail) {
+    const strip = (ws: any[]) => ws.map((w: any) => ({ state: w.state, daysOnSite: w.daysOnSite }));
+    for (const t of a.rail.tracks) t.wagons = strip(t.wagons);
+    a.rail.unplaced = strip(a.rail.unplaced);
+    a.rail.clients = [];
+  }
   if (a.places) for (const r of a.places.resources) r.days = r.days.map((d: any) => d && { status: d.status, share: d.share });
   return c.json(a);
 });

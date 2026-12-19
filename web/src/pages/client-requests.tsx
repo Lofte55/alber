@@ -119,7 +119,7 @@ function RequestDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           {r.kind === 'PAYMENT_PROOF' && open && <Alert tone="info">Это не платёж. После поступления денег внесите и подтвердите оплату в «Финансы → Оплаты»; заявку примите с комментарием.</Alert>}
           {open && r.kind === 'BOOKING' && r.can_accept && (
             <Select label="Ресурс для брони" required value={resourceId} onChange={(e) => setResourceId(e.target.value)} placeholder="Выберите место или площадку"
-              hint="Создастся бронь «Запрошена» — место не занимается, пока вы её не подтвердите на экране «Места и брони»"
+              hint="Создастся бронь «Запрошена» — место не занимается, пока вы её не подтвердите на экране «Склады» → «Календарь броней»"
               options={(resources.data?.items ?? []).filter((x: any) => x.type !== 'TRACK').map((x: any) => ({ value: x.id, label: `${x.code} · ${x.name}${x.capacity_value ? ` (${fmtNum(x.capacity_value)} ${x.capacity_unit ?? ''})` : ''}` }))} />
           )}
           {open && <Textarea label="Комментарий для клиента" hint="Для отказа — обязательно. Клиент увидит его в кабинете" value={note} onChange={(e) => setNote(e.target.value)} rows={3} error={err?.fields?.note} />}

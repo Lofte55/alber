@@ -1,6 +1,7 @@
 import type { Q } from './db.ts';
 import { tenantToday } from './routes/rail.ts';
 import { listConsignments } from './routes/svh.ts';
+import { parseLayout } from './rail-layout.ts';
 
 /**
  * Визуальная занятость: схема путей, заполненность зон и складов, ряды по дням, сетка мест на неделю.
@@ -25,18 +26,24 @@ export async function buildAnalytics(q: Q, tenantId: string, siteIds: string[], 
   // ── Ж/д тупик ──
   if (scope.rail && has('RAIL')) {
     const tracks = await q.query<any>(
-      `SELECT r.id, r.code, r.name, r.capacity_value, s.name AS site_name FROM resources r JOIN sites s ON s.id=r.site_id
+      `SELECT r.id, r.code, r.name, r.capacity_value, r.layout, r.branch_of_id, s.name AS site_name FROM resources r JOIN sites s ON s.id=r.site_id
         WHERE r.tenant_id=$1 AND r.site_id = ANY($2::uuid[]) AND r.type='TRACK' AND r.is_active ORDER BY s.name, r.sort_order, r.code`, [tenantId, siteIds]);
     const onSite = await q.query<any>(
-      `SELECT v.id, v.track_id, w.number, cl.legal_name AS client, to_char(v.supplied_on,'YYYY-MM-DD') AS supplied_on, v.removal_requested, v.incident, a.stay_limit_days
-         FROM wagon_visits v JOIN wagons w ON w.id=v.wagon_id LEFT JOIN clients cl ON cl.id=v.client_id LEFT JOIN rail_agreements a ON a.id=v.agreement_id
+      `SELECT v.id, v.track_id, w.number, v.client_id, cl.legal_name AS client, coalesce(cl.is_regular,false) AS regular, to_char(v.supplied_on,'YYYY-MM-DD') AS supplied_on, v.removal_requested, v.incident
+         FROM wagon_visits v JOIN wagons w ON w.id=v.wagon_id LEFT JOIN clients cl ON cl.id=v.client_id
         WHERE v.tenant_id=$1 AND v.site_id = ANY($2::uuid[]) AND v.status='ON_SITE' ORDER BY v.supplied_on, w.number`, [tenantId, siteIds]);
+    // Цвет вагона — по клиенту и закреплён за клиентом (порядок заведения карточки), а не по месту в списке:
+    // фильтр по объекту не перекрашивает вагоны.
+    const allClients = await q.query<any>('SELECT id FROM clients WHERE tenant_id=$1 ORDER BY created_at, id', [tenantId]);
+    const colorIdx = new Map(allClients.map((c: any, i: number) => [c.id, i]));
     const wagon = (v: any) => {
       const d = v.supplied_on ? daysBetween(v.supplied_on, today) + 1 : null;
-      const overdue = v.stay_limit_days != null && d != null && d > v.stay_limit_days;
-      return { visitId: v.id, number: v.number, client: v.client, daysOnSite: d, stayLimit: v.stay_limit_days,
-        state: v.incident ? 'INCIDENT' : overdue ? 'OVERDUE' : v.removal_requested ? 'REMOVAL' : 'OK' };
+      return { visitId: v.id, number: v.number, client: v.client, clientId: v.client_id, color: v.client_id ? colorIdx.get(v.client_id) ?? null : null, regular: !!v.regular,
+        daysOnSite: d, state: v.incident ? 'INCIDENT' : v.removal_requested ? 'REMOVAL' : 'OK' };
     };
+    const legend = new Map<string, any>();
+    for (const v of onSite) if (v.client_id && !legend.has(v.client_id)) legend.set(v.client_id, { id: v.client_id, name: v.client, color: colorIdx.get(v.client_id) ?? 0, regular: !!v.regular, n: 0 });
+    for (const v of onSite) if (v.client_id) legend.get(v.client_id).n++;
     const history = await q.query<any>(
       `SELECT to_char(supplied_on,'YYYY-MM-DD') AS s, to_char(removed_on,'YYYY-MM-DD') AS r FROM wagon_visits
         WHERE tenant_id=$1 AND site_id = ANY($2::uuid[]) AND status IN ('ON_SITE','REMOVED') AND supplied_on IS NOT NULL AND supplied_on <= $3::date
@@ -44,7 +51,13 @@ export async function buildAnalytics(q: Q, tenantId: string, siteIds: string[], 
     const capacity = tracks.reduce((s, t) => s + (num(t.capacity_value) ?? 0), 0);
     out.rail = {
       capacity: tracks.every((t) => t.capacity_value != null) ? capacity : null,
-      tracks: tracks.map((t) => ({ id: t.id, code: t.code, name: t.name, site: t.site_name, capacity: num(t.capacity_value), wagons: onSite.filter((v) => v.track_id === t.id).map(wagon) })),
+      tracks: tracks.map((t) => {
+        let layout = null;
+        try { layout = parseLayout(t.layout); } catch { layout = null; }
+        return { id: t.id, code: t.code, name: t.name, site: t.site_name, capacity: num(t.capacity_value), layout, branchOf: t.branch_of_id, wagons: onSite.filter((v) => v.track_id === t.id).map(wagon) };
+      }),
+      clients: [...legend.values()].sort((a, b) => Number(b.regular) - Number(a.regular) || b.n - a.n),
+      noClient: onSite.filter((v) => !v.client_id).length,
       unplaced: onSite.filter((v) => !v.track_id).map(wagon),
       series: dates.map((d) => ({
         date: d,

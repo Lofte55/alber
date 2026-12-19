@@ -28,11 +28,11 @@ export function RailOccupancy({ a, wagonHref }: { a: any; wagonHref?: (id: strin
   const s = r.series.slice(-n);
   const onSite = r.tracks.reduce((x: number, t: any) => x + t.wagons.length, 0) + r.unplaced.length;
   return (
-    <div className="viz-grid">
+    <div className="stack gap-16">
       <div className="card">
-        <div className="card-head"><div><div className="card-title">Схема путей</div><div className="card-sub">Клетка — место под вагон по ёмкости пути. Наведите, чтобы увидеть вагон{wagonHref ? '; клик — карточка' : ''}.</div></div>
+        <div className="card-head"><div><div className="card-title">Схема путей</div><div className="card-sub">Клетка — место под вагон, цвет — клиент. Наведите, чтобы увидеть вагон{wagonHref ? '; клик — карточка' : ''}. Участки пути задаются в «Настройки → Объекты и ресурсы».</div></div>
           <span className="metric-figure">{onSite}{r.capacity != null && <span className="fog"> / {r.capacity}</span>}</span></div>
-        <div style={{ padding: '16px 24px 20px' }}><TrackLegend /><TrackSchema tracks={r.tracks} unplaced={r.unplaced} wagonHref={wagonHref} /></div>
+        <div style={{ padding: '16px 24px 20px' }}><TrackLegend clients={r.clients} noClient={r.noClient} /><TrackSchema tracks={r.tracks} unplaced={r.unplaced} wagonHref={wagonHref} /></div>
       </div>
       <div className="card">
         <div className="card-head"><div><div className="card-title">Вагонов на объекте</div><div className="card-sub">По датам подачи и уборки</div></div>
@@ -118,7 +118,7 @@ export function DashboardOccupancy({ tenantId, base }: { tenantId: string; base:
       {rail && (
         <div className="card">
           <div className="card-head"><div><div className="card-title">Пути</div></div><Link to={`${base}/rail`} className="btn btn-ghost btn-sm">Открыть тупик</Link></div>
-          <div style={{ padding: '16px 24px 20px' }}><TrackLegend /><TrackSchema tracks={rail.tracks} unplaced={rail.unplaced} wagonHref={(id) => `${base}/rail/wagons/${id}`} /></div>
+          <div style={{ padding: '16px 24px 20px' }}><TrackLegend clients={rail.clients} noClient={rail.noClient} /><TrackSchema tracks={rail.tracks} unplaced={rail.unplaced} wagonHref={(id) => `${base}/rail/wagons/${id}`} /></div>
         </div>
       )}
     </section>

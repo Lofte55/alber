@@ -355,3 +355,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await seedIfEmpty(db);
   await db.close();
 }
+
+/**
+ * Демо-схема тупика по устройству реального объекта (со слов владельца 19.12.2026, числа уточняются):
+ * путь 1 — 2 места, весы, зона СВХ 5, пандус 1, стрелка, контейнерная площадка 1, ещё 16; путь 2 отходит от стрелки — 20 мест.
+ * Только для «Терминал Павлодар (демо)» и только если разметка ещё не задана. Агро-Экспорт — постоянный клиент.
+ */
+export async function ensureRailLayoutDemo(db: Db) {
+  if (config.isProd && process.env.SEED_DEMO !== '1') return;
+  const t = await db.one<any>(`SELECT id FROM tenants WHERE name='Терминал Павлодар (демо)'`);
+  if (!t) return;
+  const p1 = await db.one<any>(`SELECT r.id, r.site_id, r.layout FROM resources r JOIN sites s ON s.id=r.site_id WHERE r.tenant_id=$1 AND s.code='MAIN' AND r.type='TRACK' AND r.code='П-1'`, [t.id]);
+  const p2 = await db.one<any>(`SELECT r.id FROM resources r JOIN sites s ON s.id=r.site_id WHERE r.tenant_id=$1 AND s.code='MAIN' AND r.type='TRACK' AND r.code='П-2'`, [t.id]);
+  if (!p1 || !p2 || p1.layout) return;
+  await db.tx(async (q) => {
+    await q.query(`UPDATE resources SET layout=$2, capacity_value=25, capacity_unit='вагон', name='Путь 1 (от захода)', updated_at=now(), version=version+1 WHERE id=$1`,
+      [p1.id, '2 Заход; весы; 5 Зона СВХ; 1 Пандус; стрелка; 1 Контейнерная площадка; 16 За стрелкой']);
+    await q.query(`UPDATE resources SET layout='20 Второй путь', branch_of_id=$2, capacity_value=20, capacity_unit='вагон', name='Путь 2 (за стрелкой)', updated_at=now(), version=version+1 WHERE id=$1`, [p2.id, p1.id]);
+    await q.query(`UPDATE clients SET is_regular=true WHERE tenant_id=$1 AND legal_name LIKE '%Агро-Экспорт%'`, [t.id]);
+  });
+}

@@ -41,10 +41,7 @@ export async function detectProblems(q: Q, tenantId: string): Promise<Detected[]
       WHERE v.tenant_id=$1 AND v.status='ON_SITE'`, [tenantId]);
   for (const v of visits) {
     if (v.incident) out.push({ key: `RAIL_INCIDENT:${v.id}`, kind: 'RAIL_INCIDENT', severity: 'HIGH', siteId: v.site_id, title: `Вагон ${v.number}: ${v.incident}`, detail: v.track ? `Путь ${v.track}` : 'Путь не указан', link: `/rail/wagons/${v.id}`, nextAction: 'Установить клиента и соглашение, разобрать инцидент' });
-    if (v.s && v.stay_limit_days != null) {
-      const d = daysBetween(v.s, today) + 1;
-      if (d > v.stay_limit_days) out.push({ key: `RAIL_OVERDUE:${v.id}`, kind: 'RAIL_OVERDUE', severity: d - v.stay_limit_days >= 3 ? 'HIGH' : 'MEDIUM', siteId: v.site_id, title: `Вагон ${v.number}: ${d} сут. при норме ${v.stay_limit_days}`, detail: v.client ?? undefined, link: `/rail/wagons/${v.id}`, nextAction: 'Согласовать уборку со станцией и клиентом' });
-    }
+    // Простой сверх нормы в очередь не выводится — решение владельца 19.12.2026 (начисление простоя в финансах остаётся).
   }
   const disc = await q.query<any>(`SELECT d.id, d.site_id, d.description, d.wagon_number AS number FROM rail_discrepancies d WHERE d.tenant_id=$1 AND d.status='OPEN'`, [tenantId]);
   for (const d of disc) out.push({ key: `RAIL_DISCREPANCY:${d.id}`, kind: 'RAIL_DISCREPANCY', severity: 'MEDIUM', siteId: d.site_id, title: `Расхождение переписи${d.number ? `: ${d.number}` : ''}`, detail: d.description, link: '/rail', nextAction: 'Сверить с данными станции и закрыть расхождение' });

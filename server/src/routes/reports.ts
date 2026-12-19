@@ -231,6 +231,17 @@ reportRoutes.post('/problems/:id/:cmd', async (c) => {
 });
 
 /** Рабочий стол по роли (DASH-01): что требует внимания, мои задачи, деньги для финансовых ролей. */
+/** Оплачено или нет — по каждому клиенту с движением: долг, просрочка, неоплаченные начисления и дата последней оплаты. */
+async function paymentStatus(db: any, tenantId: string, debts: any[]) {
+  const last = await db.query(`SELECT client_id, to_char(max(received_on),'YYYY-MM-DD') AS d FROM fin_payments WHERE tenant_id=$1 AND status='CONFIRMED' GROUP BY client_id`, [tenantId]);
+  const lastBy = new Map(last.map((r: any) => [r.client_id, r.d]));
+  return debts.map((d: any) => {
+    const owe = BigInt(d.balance) > 0n, late = BigInt(d.overdue) > 0n, unbilled = BigInt(d.uninvoiced) > 0n;
+    return { clientId: d.client_id, client: d.client, balance: d.balance, overdue: d.overdue, uninvoiced: d.uninvoiced, lastPaidOn: lastBy.get(d.client_id) ?? null,
+      status: late ? 'OVERDUE' : owe ? 'DEBT' : unbilled ? 'UNBILLED' : 'PAID' };
+  }).sort((a: any, b: any) => ['OVERDUE', 'DEBT', 'UNBILLED', 'PAID'].indexOf(a.status) - ['OVERDUE', 'DEBT', 'UNBILLED', 'PAID'].indexOf(b.status) || (BigInt(b.balance) > BigInt(a.balance) ? 1 : -1));
+}
+
 reportRoutes.get('/workdesk', async (c) => {
   const ctx = ctxOf(c);
   const db = c.get('db');
@@ -239,7 +250,10 @@ reportRoutes.get('/workdesk', async (c) => {
   const rows = see ? await db.query<any>(
     `SELECT p.id, p.kind, p.severity, p.title, p.link, p.next_action, p.site_id, p.assignee_id, p.status, p.due_at, (p.due_at < now()) AS overdue, u.name AS assignee_name FROM problems p LEFT JOIN users u ON u.id=p.assignee_id
       WHERE p.tenant_id=$1 AND p.status IN ('OPEN','IN_PROGRESS') ORDER BY CASE p.severity WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END, p.first_seen_at`, [ctx.tenant.id]) : [];
-  const visible = rows.filter((p) => canSee(ctx, p)).map((p) => ({ ...p, kind_label: KIND_LABEL[p.kind] }));
+  // На главной — то, что важно руководителю. Инциденты «нет соглашения» и сроки соглашений остаются в очереди проблем
+  // и во вкладке тупика, но на главную не выводятся (решение владельца 19.12.2026).
+  const DASH_HIDDEN = new Set(['RAIL_INCIDENT', 'RAIL_AGREEMENT_EXPIRING', 'RAIL_OVERDUE']);
+  const visible = rows.filter((p) => canSee(ctx, p) && !DASH_HIDDEN.has(p.kind)).map((p) => ({ ...p, kind_label: KIND_LABEL[p.kind] }));
   let finance = null;
   if (ctx.perms.has('finance.read')) {
     const today = await tenantToday(db, ctx.tenant.id);
@@ -253,6 +267,7 @@ reportRoutes.get('/workdesk', async (c) => {
     finance = {
       monthCharged: ch.month, monthReceived: pay.month, pendingCharges: ch.pending, openReconciliations: rec.open, disputed: rec.disputed, pendingPayments: pay.pending,
       debt: debts.reduce((s: bigint, d: any) => s + BigInt(d.balance), 0n).toString(), overdue: debts.reduce((s: bigint, d: any) => s + BigInt(d.overdue), 0n).toString(),
+      clients: await paymentStatus(db, ctx.tenant.id, debts),
     };
   }
   return c.json({

@@ -45,7 +45,9 @@ test('тупик: схема путей с состояниями вагонов
   assert.equal(a.rail.capacity, 6 + 8 + 8 + 5);
   const wagons = a.rail.tracks.flatMap((t: any) => t.wagons);
   assert.equal(wagons.length, 5);
-  assert.ok(wagons.some((w: any) => w.state === 'OVERDUE'), 'вагон 8 дней при норме 5 — сверх нормы');
+  assert.ok(!wagons.some((w: any) => w.state === 'OVERDUE'), 'простой сверх нормы на схеме больше не выделяется (решение 19.12.2026)');
+  assert.ok(wagons.filter((w: any) => w.clientId).every((w: any) => Number.isInteger(w.color)), 'вагоны с клиентом раскрашены по клиенту');
+  assert.ok(a.rail.clients.length >= 1, 'легенда клиентов');
   assert.ok(wagons.some((w: any) => w.state === 'INCIDENT'), 'вагон без соглашения');
   const last = a.rail.series.at(-1);
   assert.equal(last.date, a.today);
