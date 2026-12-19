@@ -1,3 +1,4 @@
+import { refreshDemo } from './demo-refresh.ts';
 import type { Db } from './db.ts';
 import { collectServices, runReconciliations } from './finance.ts';
 import { syncProblems, managersOf } from './problems.ts';
@@ -16,6 +17,8 @@ import { ALL_PERMISSIONS } from './rbac.ts';
 const addDays = (s: string, n: number) => { const x = new Date(`${s}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 export async function runJob(db: Db, job: 'morning' | 'evening') {
+  // Тёплый экземпляр может жить несколько дней — держим демо в сегодняшнем дне и здесь.
+  await refreshDemo(db).catch((e) => console.error('demo refresh failed', e));
   const tenants = await db.query<{ id: string }>(`SELECT id FROM tenants WHERE status='ACTIVE' AND NOT is_training`);
   const results: Record<string, unknown>[] = [];
   for (const t of tenants) {

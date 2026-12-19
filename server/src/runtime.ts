@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { openDb, type Db } from './db.ts';
 import { createApp } from './app.ts';
 import { config } from './config.ts';
+import { refreshDemo } from './demo-refresh.ts';
 import { setAppSecret } from './lib.ts';
 import { seedIfEmpty, ensurePortalDemo, ensureRailLayoutDemo } from './seed.ts';
 import { ensureFinanceDefaults } from './finance.ts';
@@ -26,6 +27,8 @@ export function getRuntime() {
       await ensureFinanceDefaults(db, { demo: !config.isProd || process.env.SEED_DEMO === '1' });
       await ensurePortalDemo(db);
       await ensureRailLayoutDemo(db);
+      // Демо «в сегодняшнем дне»: сдвиг дат и разовое дозаполнение (только «(демо)» и только в демо-режиме)
+      await refreshDemo(db).catch((e) => console.error('demo refresh failed', e));
       return { app: createApp(db), db };
     })().catch((e) => {
       ready = null; // следующий запрос попробует заново

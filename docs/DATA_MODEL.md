@@ -1222,3 +1222,12 @@ _Задачи дня без автоматической проверки (на�
 - `resources`: layout text
 - `resources`: branch_of_id uuid REFERENCES resources(id)
 
+## 011_demo_refresh.sql
+
+Демо-предприятия «живут» в сегодняшнем дне: даты сдвигаются вперёд на число дней с прошлого обновления.
+
+Изменения существующих таблиц:
+
+- `tenants`: demo_anchor date
+- `tenants`: demo_version int NOT NULL DEFAULT 0
+
